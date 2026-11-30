@@ -203,7 +203,7 @@ function renderPrototypePane(p) {
           <span class="badge badge-proto">${escapeHtml(p.name)}-worktrees</span>
         </div>
         <div class="branch-row">
-          <span class="branch-pill branch-pill-proto" title="${escapeHtml(st?.branch || '')}">${escapeHtml(st?.branch || '未知')}</span>
+          <span class="branch-pill branch-pill-proto" data-action="copy-branch" data-branch="${escapeHtml(st?.branch || '')}" title="点击复制分支名">${escapeHtml(st?.branch || '未知')}</span>
           ${renderStatusBadges(st, wt.path)}
         </div>
         <div class="action-row">
@@ -217,6 +217,7 @@ function renderPrototypePane(p) {
   }
 
   if (wt.mode === 'legacy_multi') {
+    const names = wt.legacyNames || [];
     return `
       <div class="pane">
         <div class="pane-head">
@@ -224,11 +225,39 @@ function renderPrototypePane(p) {
           <span class="badge badge-warn">待改造 (${wt.legacyCount} 个子目录)</span>
         </div>
         <div class="notice-box notice-warn">
-          检测到 <code>${escapeHtml(p.name)}-worktrees/</code> 下包含旧式多子目录结构。改造后将固定为单一原型工作区，切换原型分支不再产生新目录。
+          当前为旧式多子目录结构（非单分支工作区），改造后将固定为单一原型工作区：
+          ${
+            names.length > 0
+              ? `<div class="legacy-tags">${names.map((n) => `<span class="legacy-tag">${escapeHtml(n)}</span>`).join('')}${wt.legacyCount > names.length ? `<span class="legacy-tag">+${wt.legacyCount - names.length}</span>` : ''}</div>`
+              : ''
+          }
         </div>
         <div class="action-row">
           <button class="btn btn-sm btn-warn" data-action="inspect-legacy" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
             体检并改造为单工作区
+          </button>
+          <button class="btn btn-sm" data-action="open-client" data-client="finder" data-path="${escapeHtml(wt.path)}">在 Finder 查看</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (wt.mode === 'empty_dir') {
+    return `
+      <div class="pane">
+        <div class="pane-head">
+          <div class="pane-role role-proto">原型工作区 · 空目录</div>
+          <span class="badge badge-warn">${escapeHtml(p.name)}-worktrees</span>
+        </div>
+        <div class="branch-row">
+          <span class="branch-pill branch-pill-empty">未绑定分支（当前为空文件夹）</span>
+        </div>
+        <div class="notice-box notice-muted">
+          目录 <code>${escapeHtml(p.name)}-worktrees</code> 已存在但为空，尚未绑定为 Git 工作区。点击下方按钮一键初始化后即可直接切换产品/设计原型分支。
+        </div>
+        <div class="action-row">
+          <button class="btn btn-sm btn-primary" data-action="init-wt" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
+            一键初始化为固定原型工作区
           </button>
           <button class="btn btn-sm" data-action="open-client" data-client="finder" data-path="${escapeHtml(wt.path)}">在 Finder 查看</button>
         </div>
@@ -242,8 +271,8 @@ function renderPrototypePane(p) {
         <div class="pane-role role-proto">原型工作区 · 未创建</div>
         <span class="badge">缺失</span>
       </div>
-      <div class="notice-box notice-muted">
-        尚未为该项目创建固定单目录原型工作区（<code>${escapeHtml(p.name)}-worktrees</code>）。创建后可专门用来查看产品与设计原型分支。
+      <div class="branch-row">
+        <span class="branch-pill branch-pill-empty">尚未创建固定原型工作区</span>
       </div>
       <div class="action-row">
         <button class="btn btn-sm btn-primary" data-action="init-wt" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
@@ -297,7 +326,7 @@ function renderProjects() {
                 <span class="card-repo-name">${escapeHtml(p.name)}</span>
               </div>
               <div class="branch-row">
-                <span class="branch-pill" title="${escapeHtml(mst?.branch || '')}">${escapeHtml(mst?.branch || '未知')}</span>
+                <span class="branch-pill" data-action="copy-branch" data-branch="${escapeHtml(mst?.branch || '')}" title="点击复制分支名">${escapeHtml(mst?.branch || '未知')}</span>
                 ${renderStatusBadges(mst, p.mainRepo.path)}
               </div>
               <div class="action-row">
@@ -834,7 +863,13 @@ document.getElementById('project-list').addEventListener('click', async (e) => {
   const action = btn.dataset.action;
 
   try {
-    if (action === 'open-branches') {
+    if (action === 'copy-branch') {
+      const text = (btn.dataset.branch || '').replace(/\s*\(只读\)$/, '');
+      if (text && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        toast(`已复制分支名：${text}`, 'ok');
+      }
+    } else if (action === 'open-branches') {
       showBranchesModal(btn.dataset.path, btn.dataset.proto === '1', btn.dataset.title);
     } else if (action === 'open-create-branch') {
       showCreateBranchModal(btn.dataset.path, btn.dataset.base);

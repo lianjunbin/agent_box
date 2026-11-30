@@ -400,7 +400,13 @@ async function resolveDefaultPrototypeRef(mainRepoPath, preferredRef = '') {
 
 export async function initPrototypeWorktree(mainRepoPath, worktreesDir, { baseRef = '' } = {}) {
   if (await pathExists(worktreesDir)) {
-    throw new GitActionError(`目标路径已存在: ${worktreesDir}`, 'TARGET_EXISTS');
+    const entries = await fs.readdir(worktreesDir).catch(() => []);
+    const meaningful = entries.filter((name) => name !== '.DS_Store');
+    if (meaningful.length > 0) {
+      throw new GitActionError(`目标路径已存在且非空: ${worktreesDir}`, 'TARGET_EXISTS');
+    }
+    // 仅为空目录（或仅含 .DS_Store）时清理后绑定为固定 worktree
+    await fs.rm(worktreesDir, { recursive: true, force: true });
   }
   const ref = await resolveDefaultPrototypeRef(mainRepoPath, baseRef);
   await execGit(mainRepoPath, ['worktree', 'add', '--detach', worktreesDir, ref]);

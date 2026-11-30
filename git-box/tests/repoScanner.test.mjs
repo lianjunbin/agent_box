@@ -36,6 +36,10 @@ test('scanWorkspaceProjects 准确区分 missing / single_worktree / legacy_mult
     await execGit(legacyMain, ['worktree', 'add', '--detach', path.join(legacyParent, 'prd-14305'), 'HEAD']);
     await execGit(legacyMain, ['worktree', 'add', '--detach', path.join(legacyParent, 'prd-14074'), 'HEAD']);
 
+    // 4. empty_dir（如 pixcake-admin-permission-web-worktrees 空文件夹）
+    await initTempGitRepo(path.join(root, 'pixcake-admin-permission-web'));
+    await fs.mkdir(path.join(root, 'pixcake-admin-permission-web-worktrees'), { recursive: true });
+
     const config = {
       scanDirs: [root],
       groups: ['Pixcake', 'Evoto', '其他'],
@@ -45,7 +49,7 @@ test('scanWorkspaceProjects 准确区分 missing / single_worktree / legacy_mult
     };
 
     const projects = await scanWorkspaceProjects(config);
-    assert.equal(projects.length, 3);
+    assert.equal(projects.length, 4);
 
     const byName = Object.fromEntries(projects.map((p) => [p.name, p]));
     assert.equal(byName['evoto-web'].prototypeWorktree.mode, 'missing');
@@ -53,6 +57,7 @@ test('scanWorkspaceProjects 准确区分 missing / single_worktree / legacy_mult
     assert.equal(byName['pixcake-admin-web'].alias, '蛋糕老后台');
     assert.equal(byName['pixcake-admin-web'].prototypeWorktree.mode, 'legacy_multi');
     assert.equal(byName['pixcake-admin-web'].prototypeWorktree.legacyCount, 2);
+    assert.equal(byName['pixcake-admin-permission-web'].prototypeWorktree.mode, 'empty_dir');
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

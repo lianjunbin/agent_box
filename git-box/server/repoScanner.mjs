@@ -23,11 +23,15 @@ async function detectWorktreeMode(worktreesDir) {
   }
 
   if (gitSubCount > 0 || subDirs.length > 0) {
-    return { mode: 'legacy_multi', legacyCount: subDirs.length };
+    return {
+      mode: 'legacy_multi',
+      legacyCount: subDirs.length,
+      legacyNames: subDirs.map((d) => d.name).slice(0, 5),
+    };
   }
 
-  // 空目录视为待改造/初始化
-  return { mode: 'legacy_multi', legacyCount: 0 };
+  // 空目录（既无 .git 也无子目录，如 pixcake-admin-permission-web-worktrees）
+  return { mode: 'empty_dir', legacyCount: 0, legacyNames: [] };
 }
 
 function inferDefaultGroup(repoName) {
@@ -113,6 +117,7 @@ export async function scanWorkspaceProjects(config, { includeHidden = false } = 
             path: worktreesDir,
             mode: wtDetect.mode,
             legacyCount: wtDetect.legacyCount,
+            legacyNames: wtDetect.legacyNames || [],
             status: prototypeStatus,
           },
         };

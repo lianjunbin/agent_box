@@ -252,12 +252,9 @@ function renderPrototypePane(p) {
         <div class="branch-row">
           <span class="branch-pill branch-pill-empty">未绑定分支（当前为空文件夹）</span>
         </div>
-        <div class="notice-box notice-muted">
-          目录 <code>${escapeHtml(p.name)}-worktrees</code> 已存在但为空，尚未绑定为 Git 工作区。点击下方按钮一键初始化后即可直接切换产品/设计原型分支。
-        </div>
         <div class="action-row">
-          <button class="btn btn-sm btn-primary" data-action="init-wt" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
-            一键初始化为固定原型工作区
+          <button class="btn btn-sm" data-action="init-wt" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
+            初始化为固定原型工作区
           </button>
           <button class="btn btn-sm" data-action="open-client" data-client="finder" data-path="${escapeHtml(wt.path)}">在 Finder 查看</button>
         </div>
@@ -265,22 +262,7 @@ function renderPrototypePane(p) {
     `;
   }
 
-  return `
-    <div class="pane">
-      <div class="pane-head">
-        <div class="pane-role role-proto">原型工作区 · 未创建</div>
-        <span class="badge">缺失</span>
-      </div>
-      <div class="branch-row">
-        <span class="branch-pill branch-pill-empty">尚未创建固定原型工作区</span>
-      </div>
-      <div class="action-row">
-        <button class="btn btn-sm btn-primary" data-action="init-wt" data-main="${escapeHtml(p.mainRepo.path)}" data-wt="${escapeHtml(wt.path)}" data-name="${escapeHtml(p.alias || p.name)}">
-          一键初始化原型工作区
-        </button>
-      </div>
-    </div>
-  `;
+  return '';
 }
 
 function renderProjects() {
@@ -319,7 +301,7 @@ function renderProjects() {
             </div>
           </div>
 
-          <div class="card-panes">
+          <div class="card-panes ${p.prototypeWorktree.mode === 'missing' ? 'single-pane' : ''}">
             <div class="pane">
               <div class="pane-head">
                 <div class="pane-role role-main">主开发仓</div>

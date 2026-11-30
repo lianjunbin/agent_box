@@ -269,6 +269,10 @@ html, body {
   grid-template-columns: 1fr 1fr;
 }
 
+.card-panes.single-pane {
+  grid-template-columns: 1fr;
+}
+
 @media (max-width: 960px) {
   .card-panes {
     grid-template-columns: 1fr;

@@ -5,6 +5,7 @@ import SidebarNav from './components/SidebarNav.vue';
 import FilterBar from './components/FilterBar.vue';
 import ProjectListTable from './components/ProjectListTable.vue';
 import ProjectDetailPanel from './components/ProjectDetailPanel.vue';
+import CrossBranchSearchPanel from './components/CrossBranchSearchPanel.vue';
 import BranchModal from './components/BranchModal.vue';
 import CommitModal from './components/CommitModal.vue';
 import LegacyMigrateModal from './components/LegacyMigrateModal.vue';
@@ -36,11 +37,103 @@ const branchModal = ref(null);
 const commitRepoPath = ref(null);
 const legacyModal = ref(null);
 const devLogsRepoPath = ref(null);
-const crossBranchInitialPaths = ref(null); // null 表示关闭，数组表示打开并预选的 repoPaths
+const crossBranchModalState = ref(null); // null 或 { paths: [], jira: '' }
 const editingProject = ref(null);
 const showSettings = ref(false);
 const showCategoryManager = ref(false);
 const allProjectsForCategory = ref([]);
+
+// 全仓跨项目 Jira / 分支检索状态
+const branchSearchVisible = ref(false);
+const branchSearchLoading = ref(false);
+const branchSearchQuery = ref('');
+const branchSearchJiraKey = ref('');
+const branchSearchMatches = ref([]);
+let searchDebounceTimer = null;
+
+function looksLikeJiraOrTicket(text) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  return /\b[A-Za-z]{2,10}-\d+\b/.test(s) || /^https?:\/\//i.test(s) || /^\d{4,}$/.test(s);
+}
+
+async function runCrossBranchSearch(rawText) {
+  const q = String(rawText ?? search.value).trim();
+  if (!q) {
+    branchSearchVisible.value = false;
+    branchSearchMatches.value = [];
+    return;
+  }
+  branchSearchVisible.value = true;
+  branchSearchLoading.value = true;
+  branchSearchQuery.value = q;
+  try {
+    const data = await api(`/api/git/search-branches?q=${encodeURIComponent(q)}`);
+    branchSearchJiraKey.value = data.jiraKey || '';
+    branchSearchMatches.value = data.matches || [];
+  } catch (err) {
+    showToast({ msg: `跨仓检索失败：${err.message}`, type: 'error' });
+  } finally {
+    branchSearchLoading.value = false;
+  }
+}
+
+watch(search, (val) => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+  const trimmed = val.trim();
+  if (!trimmed) {
+    branchSearchVisible.value = false;
+    branchSearchMatches.value = [];
+    return;
+  }
+  if (looksLikeJiraOrTicket(trimmed)) {
+    searchDebounceTimer = setTimeout(() => {
+      runCrossBranchSearch(trimmed);
+    }, 300);
+  }
+});
+
+async function handleCrossCheckout(payload) {
+  try {
+    const res = await api('/api/git/checkout', {
+      method: 'POST',
+      body: JSON.stringify({
+        repoPath: payload.repoPath,
+        branch: payload.branch,
+        isRemote: payload.isRemote,
+        isPrototype: payload.isPrototype,
+      }),
+    });
+    showToast({ msg: `已切换到 ${res.status.branch}`, type: 'ok' });
+    await loadWorkspace();
+    await runCrossBranchSearch(branchSearchQuery.value);
+  } catch (err) {
+    if (err.code === 'DIRTY_WORKTREE') {
+      // 无缝交由 BranchModal 走脏工作区护栏处理
+      branchModal.value = {
+        repoPath: payload.repoPath,
+        isPrototype: payload.isPrototype,
+        title: payload.title,
+      };
+      showToast({ msg: '工作区有未提交改动，请在弹窗中处理后切换' });
+      return;
+    }
+    showToast({ msg: `切换失败：${err.message}`, type: 'error' });
+  }
+}
+
+async function handleSearchRefreshAfterFetch() {
+  const targets = scopedProjects.value.map((p) => p.mainRepo.path);
+  if (targets.length > 0) {
+    branchSearchLoading.value = true;
+    await api('/api/git/fetch-all', {
+      method: 'POST',
+      body: JSON.stringify({ repoPaths: targets }),
+    }).catch(() => {});
+    await loadWorkspace();
+  }
+  await runCrossBranchSearch(branchSearchQuery.value);
+}
 
 async function openCategoryManager() {
   try {
@@ -330,17 +423,19 @@ onUnmounted(() => {
 
     <main class="main-area">
       <header class="topbar">
-        <div class="search-box">
+        <div class="search-box search-box-flex">
           <input
             v-model="search"
             type="search"
-            placeholder="搜索中文别名、仓库名、分支名或 Jira 编号（如 蛋糕 / 14305）..."
+            placeholder="输入中文名、仓库名，或粘贴 Jira 单号 / 链接（如 EP-21980）自动跨项目查分支..."
+            @keyup.enter="runCrossBranchSearch()"
           />
+          <button class="btn btn-secondary" @click="runCrossBranchSearch()">跨仓查分支</button>
         </div>
         <div class="topbar-actions">
           <button
             class="btn btn-primary"
-            @click="crossBranchInitialPaths = selectedProject ? [selectedProject.mainRepo.path] : []"
+            @click="crossBranchModalState = { paths: selectedProject ? [selectedProject.mainRepo.path] : [], jira: branchSearchJiraKey || '' }"
           >
             + 按 Jira 建分支
           </button>
@@ -372,6 +467,21 @@ onUnmounted(() => {
         </span>
       </section>
 
+      <CrossBranchSearchPanel
+        v-if="branchSearchVisible"
+        :query="branchSearchQuery"
+        :jira-key="branchSearchJiraKey"
+        :loading="branchSearchLoading"
+        :matches="branchSearchMatches"
+        :clients="clients"
+        @close="branchSearchVisible = false"
+        @refresh-after-fetch="handleSearchRefreshAfterFetch"
+        @checkout="handleCrossCheckout"
+        @open-client="handleOpenClient"
+        @select-project="selectedKey = $event"
+        @create-for-jira="crossBranchModalState = { paths: branchSearchMatches.map((m) => m.project.mainRepo.path), jira: $event }"
+      />
+
       <div class="workspace-split">
         <section class="project-list-pane">
           <div v-if="loading && projects.length === 0" class="empty-state">正在扫描本地仓库...</div>
@@ -398,7 +508,7 @@ onUnmounted(() => {
           @fetch="handleFetch"
           @pull="handlePull"
           @open-branches="branchModal = $event"
-          @open-create-branch="crossBranchInitialPaths = [$event.repoPath]"
+          @open-create-branch="crossBranchModalState = { paths: [$event.repoPath], jira: '' }"
           @open-commit="commitRepoPath = $event"
           @edit-project="editingProject = $event"
           @quick-hide="handleQuickHide"
@@ -453,12 +563,13 @@ onUnmounted(() => {
   />
 
   <CrossProjectBranchModal
-    v-if="crossBranchInitialPaths !== null"
+    v-if="crossBranchModalState !== null"
     :projects="projects"
-    :initial-selected-paths="crossBranchInitialPaths"
+    :initial-selected-paths="crossBranchModalState.paths"
+    :initial-jira="crossBranchModalState.jira"
     :default-author="config.authorAbbr || 'ljb'"
-    @close="crossBranchInitialPaths = null"
-    @done="crossBranchInitialPaths = null; loadWorkspace()"
+    @close="crossBranchModalState = null"
+    @done="crossBranchModalState = null; loadWorkspace()"
     @toast="showToast"
   />
 

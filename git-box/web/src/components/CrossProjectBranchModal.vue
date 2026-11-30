@@ -6,12 +6,13 @@ const props = defineProps({
   projects: { type: Array, required: true },
   initialSelectedPaths: { type: Array, default: () => [] },
   defaultAuthor: { type: String, default: 'ljb' },
+  initialJira: { type: String, default: '' },
 });
 
 const emit = defineEmits(['close', 'done', 'toast']);
 
 const type = ref('feature'); // feature | hotfix
-const jiraInput = ref('');
+const jiraInput = ref(props.initialJira || '');
 const sprintInput = ref('');
 const author = ref(props.defaultAuthor || 'ljb');
 const slugInput = ref('');

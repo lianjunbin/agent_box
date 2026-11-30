@@ -18,8 +18,9 @@ import {
   listBranches,
   migrateLegacyWorktrees,
   pullRepo,
+  searchRepoBranches,
 } from './gitService.mjs';
-import { buildBranchCandidates } from './branchNaming.mjs';
+import { buildBranchCandidates, extractJiraKey } from './branchNaming.mjs';
 import { detectAvailableClients, openExternalUrl, openInClient } from './clientLauncher.mjs';
 import { DevServerManager, detectPackageScript } from './devServerManager.mjs';
 
@@ -123,6 +124,41 @@ export function createAppServer({
         if (!repoPath) return sendJson(res, 400, { ok: false, error: '缺少 repoPath' });
         const branches = await listBranches(repoPath, { isPrototype });
         return sendJson(res, 200, { ok: true, branches });
+      }
+
+      if (pathname === '/api/git/search-branches' && req.method === 'GET') {
+        const rawQuery = (urlObj.searchParams.get('q') || '').trim();
+        const includeOther = urlObj.searchParams.get('includeOther') === '1';
+        if (!rawQuery) {
+          return sendJson(res, 200, { ok: true, query: '', jiraKey: '', matches: [] });
+        }
+        const jiraKey = extractJiraKey(rawQuery);
+        const searchToken = jiraKey || rawQuery;
+        const config = await configStore.load();
+        const projects = await scanWorkspaceProjects(config, { includeHidden: false });
+        const targets = includeOther
+          ? projects
+          : projects.filter((p) => (p.group || '其他') !== '其他');
+
+        const found = await Promise.all(
+          targets.map(async (p) => {
+            const branches = await searchRepoBranches(p.mainRepo.path, searchToken);
+            if (branches.length === 0) return null;
+            return {
+              project: p,
+              branches,
+            };
+          })
+        );
+
+        const matches = found.filter(Boolean);
+        return sendJson(res, 200, {
+          ok: true,
+          query: rawQuery,
+          jiraKey,
+          searchToken,
+          matches,
+        });
       }
 
       if (pathname === '/api/git/checkout' && req.method === 'POST') {

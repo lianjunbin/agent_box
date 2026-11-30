@@ -165,6 +165,15 @@ export async function listBranches(repoPath, { isPrototype = false } = {}) {
   return all;
 }
 
+export async function searchRepoBranches(repoPath, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const branches = await listBranches(repoPath, { isPrototype: false }).catch(() => []);
+  return branches.filter(
+    (b) => b.name.toLowerCase().includes(q) || b.subject.toLowerCase().includes(q)
+  );
+}
+
 export async function checkoutBranch(repoPath, {
   branch,
   isRemote = false,

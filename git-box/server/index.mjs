@@ -56,7 +56,7 @@ async function readJsonBody(req) {
 export function createAppServer({
   configStore = new ConfigStore(),
   devServerManager = new DevServerManager(),
-  webDir = path.resolve(__dirname, '../web'),
+  webDir = path.resolve(__dirname, '../web/dist'),
 } = {}) {
   const server = http.createServer(async (req, res) => {
     try {
@@ -96,6 +96,15 @@ export function createAppServer({
           return sendJson(res, 400, { ok: false, error: '缺少 projectKey' });
         }
         const config = await configStore.updateProject(body.projectKey, body.patch || {});
+        return sendJson(res, 200, { ok: true, config });
+      }
+
+      if (pathname === '/api/config/categories-batch' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const config = await configStore.batchUpdateCategories({
+          groups: body.groups,
+          projects: body.projects,
+        });
         return sendJson(res, 200, { ok: true, config });
       }
 
@@ -302,7 +311,7 @@ export function createAppServer({
 const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectEntry) {
   const port = Number(process.env.GIT_BOX_PORT || 18920);
-  const webDir = process.env.GIT_BOX_WEB_DIR || path.resolve(__dirname, '../web');
+  const webDir = process.env.GIT_BOX_WEB_DIR || path.resolve(__dirname, '../web/dist');
   const { server, devServerManager } = createAppServer({ webDir });
 
   const shutdown = async () => {

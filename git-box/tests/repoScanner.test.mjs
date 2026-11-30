@@ -42,9 +42,9 @@ test('scanWorkspaceProjects 准确区分 missing / single_worktree / legacy_mult
 
     const config = {
       scanDirs: [root],
-      groups: ['Pixcake', 'Evoto', '其他'],
+      groups: ['国内', '海外', '公共组件与SDK', '其他'],
       projects: {
-        'pixcake-admin-web': { alias: '蛋糕老后台', group: 'Pixcake' },
+        'pixcake-admin-web': { alias: '蛋糕老后台', group: '国内' },
       },
     };
 
@@ -53,11 +53,15 @@ test('scanWorkspaceProjects 准确区分 missing / single_worktree / legacy_mult
 
     const byName = Object.fromEntries(projects.map((p) => [p.name, p]));
     assert.equal(byName['evoto-web'].prototypeWorktree.mode, 'missing');
+    assert.equal(byName['evoto-web'].group, '海外');
     assert.equal(byName['evoto-business-admin'].prototypeWorktree.mode, 'single_worktree');
+    assert.equal(byName['evoto-business-admin'].group, '海外');
     assert.equal(byName['pixcake-admin-web'].alias, '蛋糕老后台');
+    assert.equal(byName['pixcake-admin-web'].group, '国内');
     assert.equal(byName['pixcake-admin-web'].prototypeWorktree.mode, 'legacy_multi');
     assert.equal(byName['pixcake-admin-web'].prototypeWorktree.legacyCount, 2);
     assert.equal(byName['pixcake-admin-permission-web'].prototypeWorktree.mode, 'empty_dir');
+    assert.equal(byName['pixcake-admin-permission-web'].group, '国内');
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

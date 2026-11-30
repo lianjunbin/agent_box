@@ -10,7 +10,7 @@ export function createDefaultConfig() {
   return {
     version: 1,
     scanDirs: [path.join(os.homedir(), 'Documents')],
-    groups: ['Pixcake', 'Evoto', '公共组件与SDK', '其他'],
+    groups: ['国内', '海外', '公共组件与SDK', '其他'],
     projects: {},
   };
 }
@@ -59,6 +59,22 @@ export class ConfigStore {
     cfg.projects[projectKey] = next;
     if (patch.group && !cfg.groups.includes(patch.group)) {
       cfg.groups.push(patch.group);
+    }
+    await this.save(cfg);
+    return cfg;
+  }
+
+  async batchUpdateCategories({ groups, projects }) {
+    const cfg = await this.load();
+    if (Array.isArray(groups) && groups.length > 0) {
+      const cleaned = Array.from(new Set(groups.map((g) => String(g).trim()).filter(Boolean)));
+      if (!cleaned.includes('其他')) cleaned.push('其他');
+      cfg.groups = cleaned;
+    }
+    if (projects && typeof projects === 'object') {
+      for (const [key, patch] of Object.entries(projects)) {
+        cfg.projects[key] = { ...(cfg.projects[key] || {}), ...patch };
+      }
     }
     await this.save(cfg);
     return cfg;

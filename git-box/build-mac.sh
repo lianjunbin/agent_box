@@ -11,9 +11,15 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 APP_DIR="$TMP_DIR/GitBox.app"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/server" "$APP_DIR/Contents/Resources/web"
 
+# 构建 Vite + Vue 3 前端产物
+if [ ! -d "web/node_modules" ]; then
+  (cd web && npm install)
+fi
+(cd web && npm run build)
+
 cp -X macos/Info.plist "$APP_DIR/Contents/Info.plist"
 cp -X server/*.mjs "$APP_DIR/Contents/Resources/server/"
-cp -X web/* "$APP_DIR/Contents/Resources/web/"
+cp -R web/dist/. "$APP_DIR/Contents/Resources/web/"
 
 # 优先构建 arm64 + x86_64 通用二进制，若环境仅支持单架构则回退当前架构
 ARCH_BINS=()

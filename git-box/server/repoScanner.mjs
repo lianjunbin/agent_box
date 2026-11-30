@@ -34,11 +34,11 @@ async function detectWorktreeMode(worktreesDir) {
   return { mode: 'empty_dir', legacyCount: 0, legacyNames: [] };
 }
 
-function inferDefaultGroup(repoName) {
-  const lower = repoName.toLowerCase();
-  if (lower.startsWith('pixcake') || lower.startsWith('pix')) return 'Pixcake';
-  if (lower.startsWith('evoto')) return 'Evoto';
-  if (lower.includes('sdk') || lower.includes('component')) return '公共组件与SDK';
+export function inferDefaultGroup(repoName, alias = '') {
+  const text = `${repoName} ${alias}`.toLowerCase();
+  if (/(^|[-_])(evoto|ep)([-_]|$)|evoto/.test(text)) return '海外';
+  if (/(^|[-_])(pixcake|pix)([-_]|$)|pixcake|pixcheese|pixsoda|蛋糕/.test(text)) return '国内';
+  if (text.includes('sdk') || text.includes('component')) return '公共组件与SDK';
   return '其他';
 }
 
@@ -106,7 +106,7 @@ export async function scanWorkspaceProjects(config, { includeHidden = false } = 
           key: item.name,
           name: item.name,
           alias: meta.alias || '',
-          group: meta.group || inferDefaultGroup(item.name),
+          group: meta.group || inferDefaultGroup(item.name, meta.alias || ''),
           hidden: Boolean(meta.hidden),
           devScript: meta.devScript || '',
           mainRepo: {

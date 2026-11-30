@@ -13,11 +13,12 @@ const emit = defineEmits(['close', 'done', 'toast']);
 
 const type = ref('feature'); // feature | hotfix
 const jiraInput = ref(props.initialJira || '');
+const slugInput = ref('');
 const sprintInput = ref('');
 const author = ref(props.defaultAuthor || 'ljb');
-const slugInput = ref('');
-const baseBranch = ref(''); // 留空自动探测远端主分支
+const baseBranch = ref('');
 const autoStash = ref(false);
+const showAdvanced = ref(false);
 
 const selectedPaths = ref(new Set(props.initialSelectedPaths));
 const repoSearch = ref('');
@@ -74,21 +75,21 @@ function recomputeCandidates() {
 
   if (type.value === 'hotfix') {
     if (jiraKey) {
-      push(`hotfix/${date}/${jiraKey}${abbr}_${slug}`, '推荐 · 标准 Bugfix（含 Jira）', true);
-      push(`hotfix/${date}/${abbr}_${jiraKey}_${slug}`, '备选 · 人员前缀 + Jira 分隔');
-      push(`hotfix/${date}/${abbr}_${slug}`, '备选 · 简洁版（不含 Jira）');
+      push(`hotfix/${date}/${jiraKey}${abbr}_${slug}`, '推荐', true);
+      push(`hotfix/${date}/${abbr}_${jiraKey}_${slug}`, '备选');
+      push(`hotfix/${date}/${abbr}_${slug}`, '简洁版');
     } else {
-      push(`hotfix/${date}/${abbr}_${slug}`, '推荐 · 标准 Bugfix', true);
-      push(`hotfix/${date}/fix_${abbr}_${slug}`, '备选 · fix 前缀');
+      push(`hotfix/${date}/${abbr}_${slug}`, '推荐', true);
+      push(`hotfix/${date}/fix_${abbr}_${slug}`, '备选');
     }
   } else {
     if (jiraKey) {
-      push(`feature/${date}/${abbr}_${jiraKey}${slug}`, '推荐 · 标准 Feature（含 Jira）', true);
-      push(`feature/${date}/${abbr}_${jiraKey}_${slug}`, '备选 · 下划线分隔更易读');
-      push(`feature/${date}/${jiraKey}_${abbr}_${slug}`, '备选 · Jira 置前');
+      push(`feature/${date}/${abbr}_${jiraKey}${slug}`, '推荐', true);
+      push(`feature/${date}/${abbr}_${jiraKey}_${slug}`, '备选');
+      push(`feature/${date}/${jiraKey}_${abbr}_${slug}`, '备选');
     } else {
-      push(`feature/${date}/${abbr}_${slug}`, '推荐 · 标准 Feature', true);
-      push(`feature/${date}/${abbr}_feat_${slug}`, '备选 · feat 标识');
+      push(`feature/${date}/${abbr}_${slug}`, '推荐', true);
+      push(`feature/${date}/${abbr}_feat_${slug}`, '备选');
     }
   }
 
@@ -124,12 +125,12 @@ function toggleRepo(repoPath) {
 async function submit() {
   const repoPaths = Array.from(selectedPaths.value);
   if (repoPaths.length === 0) {
-    emit('toast', { msg: '请至少选择一个目标项目仓库', type: 'error' });
+    emit('toast', { msg: '请至少选择一个目标项目', type: 'error' });
     return;
   }
   const branchName = finalBranchName.value.trim();
   if (!branchName) {
-    emit('toast', { msg: '请确认要创建的分支名称', type: 'error' });
+    emit('toast', { msg: '请确认分支名称', type: 'error' });
     return;
   }
 
@@ -150,10 +151,10 @@ async function submit() {
     const okCount = batchResults.value.filter((r) => r.ok).length;
     const failCount = batchResults.value.length - okCount;
     if (failCount === 0) {
-      emit('toast', { msg: `已在 ${okCount} 个仓库基于最新远端主分支创建 ${branchName}`, type: 'ok' });
+      emit('toast', { msg: `已在 ${okCount} 个项目基于最新远端主分支创建 ${branchName}`, type: 'ok' });
       emit('done');
     } else {
-      emit('toast', { msg: `完成：成功 ${okCount} 个，失败 ${failCount} 个（请查看下方明细）`, type: 'error' });
+      emit('toast', { msg: `完成：成功 ${okCount} 个，失败 ${failCount} 个`, type: 'error' });
     }
   } catch (err) {
     emit('toast', { msg: err.message, type: 'error' });
@@ -164,81 +165,56 @@ async function submit() {
 
 function repoLabelByPath(repoPath) {
   const found = props.projects.find((p) => p.mainRepo.path === repoPath);
-  return found ? `${found.alias || found.name} (${found.name})` : repoPath.split('/').pop();
+  return found ? found.alias || found.name : repoPath.split('/').pop();
 }
 </script>
 
 <template>
   <div class="modal-backdrop" @click.self="emit('close')">
-    <div class="modal modal-wide" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3>按 Jira 规范跨项目建分支（自动同步最新远端主分支）</h3>
+        <h3>按 Jira 新建分支</h3>
         <button class="icon-btn" @click="emit('close')">✕</button>
       </div>
 
       <div class="modal-body">
-        <!-- 1. 基本信息 -->
+        <!-- 核心 3 项：类型 + Jira + 英文简述 -->
+        <div class="seg-tabs" style="max-width: 240px">
+          <button
+            type="button"
+            class="seg-tab"
+            :class="{ active: type === 'feature' }"
+            @click="type = 'feature'"
+          >
+            功能 (feature)
+          </button>
+          <button
+            type="button"
+            class="seg-tab"
+            :class="{ active: type === 'hotfix' }"
+            @click="type = 'hotfix'"
+          >
+            修 Bug (hotfix)
+          </button>
+        </div>
+
         <div class="form-grid-2">
-          <div class="form-field">
-            <label>分支类型</label>
-            <div class="action-row">
-              <button
-                type="button"
-                class="chip"
-                :class="{ active: type === 'feature' }"
-                @click="type = 'feature'"
-              >
-                功能分支 (feature)
-              </button>
-              <button
-                type="button"
-                class="chip"
-                :class="{ active: type === 'hotfix' }"
-                @click="type = 'hotfix'"
-              >
-                缺陷修复 (hotfix)
-              </button>
-            </div>
-          </div>
-
-          <div class="form-field">
-            <label>人员缩写</label>
-            <input v-model="author" placeholder="例如 ljb" />
-          </div>
-
           <div class="form-field">
             <label>
               Jira 单号或链接
-              <span v-if="parsedJira" class="badge badge-group" style="margin-left: 6px">已识别 {{ parsedJira }}</span>
+              <span v-if="parsedJira" class="badge badge-group" style="margin-left: 4px">{{ parsedJira }}</span>
             </label>
-            <input v-model="jiraInput" placeholder="输入 EP-21980、PIX-14305 或粘贴 Jira URL" />
+            <input v-model="jiraInput" placeholder="EP-21980 或粘贴链接（可选）" autofocus />
           </div>
-
           <div class="form-field">
-            <label>
-              Sprint / 日期（建议填入 Jira Sprint）
-              <span class="badge badge-ok" style="margin-left: 6px">解析日期：{{ parsedDate }}</span>
-            </label>
-            <input
-              v-model="sprintInput"
-              placeholder="如 Evoto-PUB-2026年12月2日 或 2026-12-02（留空默认今天）"
-            />
-          </div>
-
-          <div class="form-field">
-            <label>功能 / 问题英文简述（slug）</label>
-            <input v-model="slugInput" placeholder="如 channel_setting 或 review_preset_sort" />
-          </div>
-
-          <div class="form-field">
-            <label>基准主分支（留空自动 fetch 最新远端主分支）</label>
-            <input v-model="baseBranch" placeholder="默认自动识别 origin/master 或 origin/main" />
+            <label>英文简述</label>
+            <input v-model="slugInput" placeholder="如 channel_setting" />
           </div>
         </div>
 
-        <!-- 2. 备选分支名推荐 -->
+        <!-- 备选分支名 + 最终微调 -->
         <div class="form-field">
-          <label>备选分支名称（点选推荐方案，或在下方微调）</label>
+          <label>分支名称（点选推荐，可直接编辑）</label>
           <div class="candidate-list">
             <button
               v-for="c in candidates"
@@ -254,59 +230,73 @@ function repoLabelByPath(repoPath) {
           </div>
           <input
             v-model="finalBranchName"
-            style="font-family: var(--mono); margin-top: 6px"
-            placeholder="最终要创建的分支名..."
+            style="font-family: var(--mono); margin-top: 4px"
             @input="manualEdited = true"
           />
         </div>
 
-        <!-- 3. 目标仓库多选（支持跨项目批量建分支） -->
-        <div class="form-field">
-          <div class="pane-head">
-            <label>目标仓库（支持跨项目多选，已选 {{ selectedPaths.size }} 个）</label>
-            <input
-              v-model="repoSearch"
-              type="search"
-              class="cat-input-sm"
-              style="width: 220px"
-              placeholder="筛选业务名或仓库名..."
-            />
-          </div>
-          <div class="multi-repo-grid">
-            <label
-              v-for="p in filteredRepos"
-              :key="p.key"
-              class="multi-repo-item"
-              :class="{ checked: selectedPaths.has(p.mainRepo.path) }"
-            >
-              <input
-                type="checkbox"
-                :checked="selectedPaths.has(p.mainRepo.path)"
-                @change="toggleRepo(p.mainRepo.path)"
-              />
-              <div class="multi-repo-text">
-                <div class="multi-repo-alias">
-                  {{ p.alias || p.name }}
-                  <span class="badge badge-group">{{ p.group }}</span>
-                </div>
-                <div class="multi-repo-sub">{{ p.name }} · 当前: {{ p.mainRepo.status?.branch }}</div>
+        <!-- 折叠的高级设置（Sprint 日期 / 人员缩写 / 基准分支 / 自动 Stash） -->
+        <div class="advanced-box">
+          <button type="button" class="advanced-toggle" @click="showAdvanced = !showAdvanced">
+            <span>{{ showAdvanced ? '▾' : '▸' }} 更多设置</span>
+            <span class="advanced-summary">
+              日期 {{ parsedDate }} · {{ author }} · {{ baseBranch || '自动同步远端最新主分支' }}
+            </span>
+          </button>
+          <div v-if="showAdvanced" class="advanced-content">
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label>Sprint / 迭代日期</label>
+                <input v-model="sprintInput" placeholder="如 Evoto-PUB-2026年12月2日" />
               </div>
+              <div class="form-field">
+                <label>人员缩写</label>
+                <input v-model="author" placeholder="ljb" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label>基准主分支（留空自动识别 origin/master 或 origin/main）</label>
+              <input v-model="baseBranch" placeholder="留空即可" />
+            </div>
+            <label class="toggle-row">
+              <input v-model="autoStash" type="checkbox" />
+              <span>遇未提交改动时自动暂存 (Stash) 后再建分支</span>
             </label>
           </div>
         </div>
 
-        <label class="toggle-row">
-          <input v-model="autoStash" type="checkbox" />
-          <span>如果目标仓库有未提交改动，自动 Stash 暂存后再同步主分支建新分支</span>
-        </label>
+        <!-- 紧凑胶囊式目标仓库多选 -->
+        <div class="form-field">
+          <div class="pane-head">
+            <label>目标项目（已选 {{ selectedPaths.size }} 个，支持跨项目多选）</label>
+            <input
+              v-model="repoSearch"
+              type="search"
+              class="cat-input-sm"
+              style="width: 170px"
+              placeholder="筛选项目..."
+            />
+          </div>
+          <div class="repo-pill-picker">
+            <button
+              v-for="p in filteredRepos"
+              :key="p.key"
+              type="button"
+              class="chip"
+              :class="{ active: selectedPaths.has(p.mainRepo.path) }"
+              :title="`${p.name}（当前：${p.mainRepo.status?.branch || ''}）`"
+              @click="toggleRepo(p.mainRepo.path)"
+            >
+              <span>{{ selectedPaths.has(p.mainRepo.path) ? '✓' : '+' }}</span>
+              <span>{{ p.alias || p.name }}</span>
+            </button>
+          </div>
+        </div>
 
-        <!-- 执行结果明细 -->
         <div v-if="batchResults.length > 0" class="file-list">
           <div v-for="r in batchResults" :key="r.repoPath" class="file-row">
             <span>{{ repoLabelByPath(r.repoPath) }}</span>
-            <span v-if="r.ok" class="badge badge-ok">
-              成功 · 基于 {{ r.baseRef }} ({{ r.baseCommit }})
-            </span>
+            <span v-if="r.ok" class="badge badge-ok">成功 ({{ r.baseRef }})</span>
             <span v-else class="badge badge-danger">{{ r.error }}</span>
           </div>
         </div>
@@ -315,7 +305,7 @@ function repoLabelByPath(repoPath) {
       <div class="modal-footer">
         <button class="btn" :disabled="busy" @click="emit('close')">取消</button>
         <button class="btn btn-primary" :disabled="busy || selectedPaths.size === 0" @click="submit">
-          {{ busy ? '正在同步主分支并创建...' : `同步最新主分支并创建 (${selectedPaths.size} 个仓库)` }}
+          {{ busy ? '正在同步主分支并创建...' : `同步最新主分支并创建 (${selectedPaths.size})` }}
         </button>
       </div>
     </div>

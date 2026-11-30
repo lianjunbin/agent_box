@@ -183,6 +183,7 @@ const businessGroups = computed(() =>
       name,
       count: projects.value.filter((p) => p.group === name).length,
     }))
+    .filter((g) => g.count > 0 || ['国内', '海外', '公共组件与SDK'].includes(g.name))
 );
 
 const scopedProjects = computed(() =>
@@ -308,7 +309,7 @@ async function handleCopyBranch(branch) {
 async function handleFetch(repoPath) {
   try {
     await api('/api/git/fetch', { method: 'POST', body: JSON.stringify({ repoPath }) });
-    showToast({ msg: 'Fetch 完成', type: 'ok' });
+    showToast({ msg: '已同步远端最新分支与提交信息', type: 'ok' });
     await loadWorkspace();
   } catch (err) {
     showToast({ msg: err.message, type: 'error' });
@@ -318,7 +319,17 @@ async function handleFetch(repoPath) {
 async function handlePull(repoPath) {
   try {
     const res = await api('/api/git/pull', { method: 'POST', body: JSON.stringify({ repoPath }) });
-    showToast({ msg: `Pull 完成：${res.output}`, type: 'ok' });
+    showToast({ msg: `拉取最新代码完成：${res.output}`, type: 'ok' });
+    await loadWorkspace();
+  } catch (err) {
+    showToast({ msg: err.message, type: 'error' });
+  }
+}
+
+async function handlePush(repoPath) {
+  try {
+    const res = await api('/api/git/push', { method: 'POST', body: JSON.stringify({ repoPath }) });
+    showToast({ msg: `推送到远端完成：${res.output || '成功'}`, type: 'ok' });
     await loadWorkspace();
   } catch (err) {
     showToast({ msg: err.message, type: 'error' });
@@ -439,8 +450,13 @@ onUnmounted(() => {
           >
             + 按 Jira 建分支
           </button>
-          <button class="btn btn-secondary" :disabled="fetchingAll" @click="handleFetchAll">
-            {{ fetchingAll ? `Fetch 中 (${filteredProjects.length})...` : '全部 Fetch' }}
+          <button
+            class="btn btn-secondary"
+            :disabled="fetchingAll"
+            title="同步所有当前项目远端的最新分支与提交记录（不改本地代码）"
+            @click="handleFetchAll"
+          >
+            {{ fetchingAll ? `同步中 (${filteredProjects.length})...` : '同步远端' }}
           </button>
           <button class="btn btn-secondary" @click="loadWorkspace(); showToast({ msg: '已刷新仓库状态' })">
             刷新
@@ -507,6 +523,7 @@ onUnmounted(() => {
           @copy-branch="handleCopyBranch"
           @fetch="handleFetch"
           @pull="handlePull"
+          @push="handlePush"
           @open-branches="branchModal = $event"
           @open-create-branch="crossBranchModalState = { paths: [$event.repoPath], jira: '' }"
           @open-commit="commitRepoPath = $event"

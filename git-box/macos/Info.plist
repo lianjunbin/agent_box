@@ -4,6 +4,8 @@
 <dict>
   <key>CFBundleExecutable</key>
   <string>GitBox</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon.icns</string>
   <key>CFBundleIdentifier</key>
   <string>com.lianjunbin.agent-box.git-box</string>
   <key>CFBundleName</key>

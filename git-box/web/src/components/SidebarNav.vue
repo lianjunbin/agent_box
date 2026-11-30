@@ -15,7 +15,7 @@ const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-setting
       <div class="brand-logo">GB</div>
       <div>
         <div class="brand-title">GitBox</div>
-        <div class="brand-sub">主仓 + 原型单工作区</div>
+        <div class="brand-sub">多仓库与原型工作区</div>
       </div>
     </div>
 
@@ -38,6 +38,7 @@ const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-setting
         <span class="badge">{{ counts.hasWt }}</span>
       </button>
       <button
+        v-if="counts.legacy > 0"
         class="nav-item"
         :class="{ active: activeFilter === 'legacy' }"
         @click="emit('select-filter', 'legacy')"

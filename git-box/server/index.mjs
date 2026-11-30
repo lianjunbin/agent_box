@@ -11,6 +11,8 @@ import {
   createBranch,
   createBranchFromLatestBase,
   fetchRepo,
+  getCommitDetail,
+  getCommitLog,
   getDiff,
   getRepoStatus,
   initPrototypeWorktree,
@@ -18,6 +20,7 @@ import {
   listBranches,
   migrateLegacyWorktrees,
   pullRepo,
+  pushRepo,
   searchRepoBranches,
 } from './gitService.mjs';
 import { buildBranchCandidates, extractJiraKey } from './branchNaming.mjs';
@@ -255,6 +258,28 @@ export function createAppServer({
         const body = await readJsonBody(req);
         const result = await pullRepo(body.repoPath);
         return sendJson(res, 200, { ok: true, ...result });
+      }
+
+      if (pathname === '/api/git/push' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const result = await pushRepo(body.repoPath);
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+
+      if (pathname === '/api/git/log' && req.method === 'GET') {
+        const repoPath = urlObj.searchParams.get('repoPath');
+        const limit = Number(urlObj.searchParams.get('limit') || 15);
+        if (!repoPath) return sendJson(res, 400, { ok: false, error: '缺少 repoPath' });
+        const commits = await getCommitLog(repoPath, limit);
+        return sendJson(res, 200, { ok: true, commits });
+      }
+
+      if (pathname === '/api/git/commit-detail' && req.method === 'GET') {
+        const repoPath = urlObj.searchParams.get('repoPath');
+        const hash = urlObj.searchParams.get('hash');
+        if (!repoPath || !hash) return sendJson(res, 400, { ok: false, error: '缺少参数' });
+        const detail = await getCommitDetail(repoPath, hash);
+        return sendJson(res, 200, { ok: true, detail });
       }
 
       if (pathname === '/api/git/diff' && req.method === 'GET') {

@@ -18,6 +18,9 @@ fi
 (cd web && npm run build)
 
 cp -X macos/Info.plist "$APP_DIR/Contents/Info.plist"
+if [ -f "macos/AppIcon.icns" ]; then
+  cp -X macos/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
+fi
 cp -X server/*.mjs "$APP_DIR/Contents/Resources/server/"
 cp -R web/dist/. "$APP_DIR/Contents/Resources/web/"
 

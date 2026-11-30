@@ -370,7 +370,7 @@ export async function fetchRepo(repoPath) {
 export async function pullRepo(repoPath) {
   const status = await getRepoStatus(repoPath);
   if (status.detached) {
-    throw new GitActionError('当前处于只读分离头状态，请先切到具体分支再执行 Pull', 'DETACHED_HEAD');
+    throw new GitActionError('当前处于只读分离头状态，请先切到具体分支再拉取最新代码', 'DETACHED_HEAD');
   }
   try {
     const { stdout } = await execGit(repoPath, ['pull', '--ff-only']);
@@ -381,6 +381,57 @@ export async function pullRepo(repoPath) {
       'PULL_FAILED'
     );
   }
+}
+
+export async function pushRepo(repoPath) {
+  const status = await getRepoStatus(repoPath);
+  if (!status.rawBranch || status.detached) {
+    throw new GitActionError('当前处于只读分离头状态，无法推送到远端', 'DETACHED_HEAD');
+  }
+  const args = status.upstream ? ['push'] : ['push', '-u', 'origin', status.rawBranch];
+  const res = await execGit(repoPath, args);
+  return {
+    output: (res.stdout || res.stderr || '推送成功').trim(),
+    status: await getRepoStatus(repoPath),
+  };
+}
+
+export async function getCommitLog(repoPath, limit = 15) {
+  const max = Math.min(Math.max(Number(limit) || 15, 1), 50);
+  const { stdout } = await execGit(repoPath, [
+    'log',
+    `-n`,
+    String(max),
+    '--format=%H\t%h\t%an\t%ar\t%s',
+  ]).catch(() => ({ stdout: '' }));
+
+  return stdout
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      const [hash, shortHash, author, relativeDate, ...subjectParts] = line.split('\t');
+      return {
+        hash,
+        shortHash,
+        author,
+        relativeDate,
+        subject: subjectParts.join('\t'),
+      };
+    });
+}
+
+export async function getCommitDetail(repoPath, hash) {
+  const cleanHash = String(hash || '').trim();
+  if (!/^[a-f0-9]{6,40}$/i.test(cleanHash)) {
+    throw new GitActionError('无效的 commit hash', 'INVALID_HASH');
+  }
+  const { stdout } = await execGit(repoPath, [
+    'show',
+    '--stat',
+    '--format=%B',
+    cleanHash,
+  ]);
+  return stdout.trim();
 }
 
 export async function getDiff(repoPath, filePath = '') {

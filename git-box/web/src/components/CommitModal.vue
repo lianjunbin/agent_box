@@ -8,15 +8,17 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'done', 'toast']);
 
-// 完整复用团队 git-commit Skill 的 10 种【Type】规范
-const COMMIT_TYPES = [
-  { id: 'Feature', label: '【Feature】新功能' },
-  { id: 'Bugfix', label: '【Bugfix】修缺陷' },
-  { id: 'Optimize', label: '【Optimize】代码优化' },
-  { id: 'Style', label: '【Style】样式/UI' },
+const PRIMARY_TYPES = [
+  { id: 'Feature', label: '新功能' },
+  { id: 'Bugfix', label: '修 Bug' },
+  { id: 'Optimize', label: '优化' },
+  { id: 'Style', label: '样式' },
+  { id: 'Chore', label: '杂项' },
+];
+
+const MORE_TYPES = [
   { id: 'Perf', label: '【Perf】性能优化' },
   { id: 'Test', label: '【Test】测试' },
-  { id: 'Chore', label: '【Chore】杂项维护' },
   { id: 'Build', label: '【Build】构建变更' },
   { id: 'Docs', label: '【Docs】文档' },
   { id: 'Revert', label: '【Revert】回滚' },
@@ -32,6 +34,7 @@ const commitType = ref('Feature');
 const jiraKey = ref('');
 const subject = ref('');
 const bodyText = ref('');
+const showMoreOptions = ref(false);
 const customMessage = ref('');
 const manualMessage = ref(false);
 const busy = ref(false);
@@ -64,16 +67,10 @@ onMounted(async () => {
     branch.value = data.status.branch || '';
     files.value = data.status.files || [];
 
-    // 从分支名自动识别 Jira 单号与默认 Type
     const jiraMatch = branch.value.toUpperCase().match(/\b([A-Z]{2,10}-\d+)\b/);
-    if (jiraMatch) {
-      jiraKey.value = jiraMatch[1];
-    }
-    if (/^hotfix\//i.test(branch.value)) {
-      commitType.value = 'Bugfix';
-    } else if (/^feature\//i.test(branch.value)) {
-      commitType.value = 'Feature';
-    }
+    if (jiraMatch) jiraKey.value = jiraMatch[1];
+    if (/^hotfix\//i.test(branch.value)) commitType.value = 'Bugfix';
+    else if (/^feature\//i.test(branch.value)) commitType.value = 'Feature';
   } catch (err) {
     emit('toast', { msg: err.message, type: 'error' });
     emit('close');
@@ -95,15 +92,10 @@ async function loadDiff(filePath) {
   }
 }
 
-function resetPreview() {
-  manualMessage.value = false;
-  customMessage.value = generatedMessage.value;
-}
-
 async function submit(push) {
   const finalMsg = customMessage.value.trim();
   if (!finalMsg || /^【[A-Za-z]+】$/.test(finalMsg.split('\n').pop() || '')) {
-    emit('toast', { msg: '请填写简洁的中文提交说明', type: 'error' });
+    emit('toast', { msg: '请填写一句中文提交说明', type: 'error' });
     return;
   }
   busy.value = true;
@@ -112,7 +104,7 @@ async function submit(push) {
       method: 'POST',
       body: JSON.stringify({ repoPath: props.repoPath, message: finalMsg, push }),
     });
-    emit('toast', { msg: push ? '已按规范提交并推送到远端' : '已按规范提交到本地仓库', type: 'ok' });
+    emit('toast', { msg: push ? '已提交并推送到远端' : '已提交到本地', type: 'ok' });
     emit('done');
   } catch (err) {
     emit('toast', { msg: err.message, type: 'error' });
@@ -124,77 +116,93 @@ async function submit(push) {
 
 <template>
   <div class="modal-backdrop" @click.self="emit('close')">
-    <div class="modal modal-wide" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3>规范提交与推送 · {{ branch || '加载中' }}</h3>
+        <h3>提交代码 · {{ branch || '加载中' }}</h3>
         <button class="icon-btn" @click="emit('close')">✕</button>
       </div>
 
       <div class="modal-body">
-        <div v-if="loading" class="empty-state">正在读取变更状态...</div>
+        <div v-if="loading" class="empty-state">正在读取改动文件...</div>
         <template v-else>
+          <!-- 1. 变更文件 -->
           <div class="form-field">
-            <label>未提交文件（{{ files.length }} 个，点击 Diff 预览）</label>
-            <div class="file-list">
-              <div v-if="files.length === 0" class="empty-state" style="padding: 16px">
-                当前工作区干净，无待提交改动。
+            <label>待提交改动（{{ files.length }} 个文件）</label>
+            <div class="file-list" style="max-height: 135px">
+              <div v-if="files.length === 0" class="empty-state" style="padding: 14px">
+                当前工作区干净，无需提交。
               </div>
               <div v-for="f in files" :key="f.path" class="file-row">
                 <span><strong>{{ f.status }}</strong> {{ f.path }}</span>
-                <button class="btn btn-xs" @click="loadDiff(f.path)">Diff</button>
+                <button class="btn btn-xs" @click="loadDiff(f.path)">看差异</button>
               </div>
             </div>
           </div>
 
-          <pre v-if="showDiff" class="code-block">{{ diffText }}</pre>
+          <pre v-if="showDiff" class="code-block" style="max-height: 180px">{{ diffText }}</pre>
 
-          <!-- CC 团队提交规范构建器 -->
+          <!-- 2. 选类型 + 写一句话 -->
           <div class="form-field">
-            <label>提交类型（复用 CC 团队规范，严禁混用 feat/fix）</label>
+            <label>提交类型（CC 规范）</label>
             <div class="action-row">
               <button
-                v-for="t in COMMIT_TYPES"
+                v-for="t in PRIMARY_TYPES"
                 :key="t.id"
                 type="button"
                 class="chip"
                 :class="{ active: commitType === t.id }"
                 @click="commitType = t.id"
               >
-                {{ t.label }}
+                【{{ t.id }}】{{ t.label }}
               </button>
-            </div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="form-field">
-              <label>中文简述（结尾无需句号）</label>
-              <input v-model="subject" placeholder="例如：修复分页页码计算错误 / 新增渠道配置" />
-            </div>
-            <div class="form-field">
-              <label>
-                关联 Jira 单号（选【Bugfix】时自动生成首行 Fixed JIRA-xxx）
-              </label>
-              <input v-model="jiraKey" placeholder="自动从分支名识别，如 EP-21980" />
+              <select
+                class="cat-select"
+                :value="MORE_TYPES.some((m) => m.id === commitType) ? commitType : ''"
+                @change="$event.target.value && (commitType = $event.target.value)"
+              >
+                <option value="">更多类型...</option>
+                <option v-for="m in MORE_TYPES" :key="m.id" :value="m.id">{{ m.label }}</option>
+              </select>
             </div>
           </div>
 
           <div class="form-field">
-            <label>详细正文 Body（可选）</label>
-            <textarea v-model="bodyText" style="min-height: 54px" placeholder="补充变更动机或关键点..." />
-          </div>
-
-          <div class="form-field">
-            <div class="pane-head">
-              <label>最终 Commit Message 预览（可直接微调）</label>
-              <button v-if="manualMessage" class="btn btn-xs btn-ghost" @click="resetPreview">
-                恢复自动生成
-              </button>
-            </div>
-            <textarea
-              v-model="customMessage"
-              style="font-family: var(--mono); min-height: 76px"
-              @input="manualMessage = true"
+            <label>提交说明</label>
+            <input
+              v-model="subject"
+              placeholder="一句话描述改了什么（如：修复分页页码计算错误）"
+              autofocus
+              @keyup.enter="files.length > 0 && submit(false)"
             />
+          </div>
+
+          <!-- 仅 Bugfix 时展示关联 Jira 单号（自动从分支名带出） -->
+          <div v-if="commitType === 'Bugfix'" class="form-field">
+            <label>关联 Jira Bug 单号（自动生成首行 Fixed JIRA-xxx）</label>
+            <input v-model="jiraKey" placeholder="如 EP-21980（留空则不加首行）" />
+          </div>
+
+          <!-- 简洁预览条 -->
+          <div class="commit-preview-bar">
+            <div class="pane-head">
+              <span class="section-caption">规范预览</span>
+              <button type="button" class="btn btn-xs btn-ghost" @click="showMoreOptions = !showMoreOptions">
+                {{ showMoreOptions ? '收起正文/编辑' : '+ 补充正文或手改' }}
+              </button>
+            </div>
+            <pre v-if="!showMoreOptions" class="commit-preview-text">{{ customMessage }}</pre>
+            <template v-else>
+              <textarea
+                v-model="bodyText"
+                style="min-height: 52px; margin-top: 6px"
+                placeholder="可选：补充详细说明 Body..."
+              />
+              <textarea
+                v-model="customMessage"
+                style="font-family: var(--mono); min-height: 68px; margin-top: 6px"
+                @input="manualMessage = true"
+              />
+            </template>
           </div>
         </template>
       </div>
@@ -202,10 +210,10 @@ async function submit(push) {
       <div class="modal-footer">
         <button class="btn" @click="emit('close')">关闭</button>
         <button class="btn btn-secondary" :disabled="files.length === 0 || busy" @click="submit(false)">
-          仅提交 (Commit)
+          仅提交到本地
         </button>
         <button class="btn btn-primary" :disabled="files.length === 0 || busy" @click="submit(true)">
-          提交并推送 (Commit &amp; Push)
+          提交并推送到远端
         </button>
       </div>
     </div>

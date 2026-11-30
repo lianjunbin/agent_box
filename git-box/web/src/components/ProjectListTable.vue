@@ -87,9 +87,6 @@ const emit = defineEmits(['select', 'copy-branch']);
         <span v-else-if="p.prototypeWorktree.mode === 'legacy_multi'" class="badge badge-warn">
           旧多目录 ({{ p.prototypeWorktree.legacyCount }})
         </span>
-        <span v-else-if="p.prototypeWorktree.mode === 'empty_dir'" class="badge">
-          空目录未绑定
-        </span>
         <span v-else class="proto-none">—</span>
       </div>
     </div>

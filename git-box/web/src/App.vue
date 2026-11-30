@@ -164,14 +164,14 @@ function matchStatusFilter(p, key) {
   if (key === 'dirty') return (mst?.dirtyCount || 0) > 0 || (wst?.dirtyCount || 0) > 0;
   if (key === 'behind') return (mst?.behind || 0) > 0 || (wst?.behind || 0) > 0;
   if (key === 'ahead') return (mst?.ahead || 0) > 0 || (wst?.ahead || 0) > 0;
-  if (key === 'has-wt') return p.prototypeWorktree.mode !== 'missing';
+  if (key === 'has-wt') return p.prototypeWorktree.mode === 'single_worktree';
   return true;
 }
 
 const sidebarCounts = computed(() => ({
   work: projects.value.filter((p) => !isOtherProject(p)).length,
   other: projects.value.filter((p) => isOtherProject(p)).length,
-  hasWt: projects.value.filter((p) => p.prototypeWorktree.mode !== 'missing').length,
+  hasWt: projects.value.filter((p) => p.prototypeWorktree.mode === 'single_worktree').length,
   legacy: projects.value.filter((p) => p.prototypeWorktree.mode === 'legacy_multi').length,
   running: Object.values(devServers.value).filter((s) => s.running).length,
 }));
@@ -216,7 +216,7 @@ const scopedProjects = computed(() =>
   projects.value.filter((p) => {
     if (activeFilter.value === 'work') return !isOtherProject(p);
     if (activeFilter.value === 'other') return isOtherProject(p);
-    if (activeFilter.value === 'has-wt') return p.prototypeWorktree.mode !== 'missing';
+    if (activeFilter.value === 'has-wt') return p.prototypeWorktree.mode === 'single_worktree';
     if (activeFilter.value === 'legacy') return p.prototypeWorktree.mode === 'legacy_multi';
     if (activeFilter.value === 'running') {
       const mRun = devServers.value[p.mainRepo.path]?.running;

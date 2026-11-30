@@ -35,7 +35,7 @@ const expandedHash = ref('');
 const commitDetailMap = ref({});
 
 const wt = computed(() => props.project?.prototypeWorktree);
-const hasProto = computed(() => wt.value && wt.value.mode !== 'missing');
+const hasProto = computed(() => wt.value && (wt.value.mode === 'single_worktree' || wt.value.mode === 'legacy_multi'));
 const displayName = computed(() => (props.project ? props.project.alias || props.project.name : ''));
 
 const activeRepoPath = computed(() => {
@@ -162,7 +162,7 @@ async function toggleCommitDetail(hash) {
         </button>
       </div>
 
-      <!-- 原型工作区特殊态：旧多目录 / 空目录 -->
+      <!-- 原型工作区特殊态：旧多目录 -->
       <div v-if="activeTab === 'proto' && wt.mode === 'legacy_multi'" class="detail-section">
         <div class="notice-box notice-warn">
           当前为旧式多子目录结构（{{ wt.legacyCount }} 个子目录），改造后将固定为单一原型工作区：
@@ -176,26 +176,6 @@ async function toggleCommitDetail(hash) {
             @click="emit('inspect-legacy', { mainRepoPath: project.mainRepo.path, worktreesDir: wt.path, name: displayName })"
           >
             体检并改造为单工作区
-          </button>
-          <button
-            class="btn btn-sm"
-            @click="emit('open-client', { clientId: 'finder', targetPath: wt.path })"
-          >
-            在 Finder 查看
-          </button>
-        </div>
-      </div>
-
-      <div v-else-if="activeTab === 'proto' && wt.mode === 'empty_dir'" class="detail-section">
-        <div class="notice-box notice-muted">
-          <code>{{ project.name }}-worktrees</code> 目前是空目录，尚未绑定 Git 分支。
-        </div>
-        <div class="action-row">
-          <button
-            class="btn btn-sm btn-primary"
-            @click="emit('init-wt', { mainRepoPath: project.mainRepo.path, worktreesDir: wt.path, name: displayName })"
-          >
-            初始化为固定原型工作区
           </button>
           <button
             class="btn btn-sm"

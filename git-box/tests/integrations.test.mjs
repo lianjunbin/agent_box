@@ -8,6 +8,20 @@ test('parseJiraIssuePayload 准确提取 Sprint 中文日期、Bug 类型与子�
     key: 'EP-21980',
     fields: {
       summary: '官网运营位内容配置根据换行符换行',
+      description: {
+        type: 'doc',
+        version: 1,
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: '背景：运营位文案需要支持手动换行展示。' }] },
+          {
+            type: 'bulletList',
+            content: [
+              { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: '后台输入框支持回车换行' }] }] },
+              { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: '官网前台按换行符渲染' }] }] },
+            ],
+          },
+        ],
+      },
       status: { name: '开发完成' },
       issuetype: { name: 'Bug' },
       priority: { name: 'P2' },
@@ -38,6 +52,8 @@ test('parseJiraIssuePayload 准确提取 Sprint 中文日期、Bug 类型与子�
   assert.equal(parsed.assignee, '郭玲');
   assert.equal(parsed.subtasks.length, 1);
   assert.equal(parsed.subtasks[0].key, 'EP-21983');
+  assert.ok(parsed.description.includes('运营位文案需要支持手动换行展示'));
+  assert.ok(parsed.description.includes('- 后台输入框支持回车换行'));
 });
 
 test('buildSignedWebhookUrl 正确追加 timestamp 与 HMAC-SHA256 签名', () => {

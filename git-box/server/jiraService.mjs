@@ -33,6 +33,51 @@ export function extractSprintNameFromFields(fields = {}) {
   return (active || candidates[candidates.length - 1])?.name || '';
 }
 
+/**
+ * 将 Jira Cloud v3 的 ADF (Atlassian Document Format) 递归还原为可读文本
+ */
+export function extractAdfText(node) {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(extractAdfText).join('');
+
+  const type = node.type;
+  if (type === 'text') {
+    const linkMark = (node.marks || []).find((m) => m.type === 'link' && m.attrs?.href);
+    return linkMark ? `${node.text || ''} (${linkMark.attrs.href})` : (node.text || '');
+  }
+  if (type === 'hardBreak') return '\n';
+  if (type === 'mention') return node.attrs?.text || '@用户';
+  if (type === 'inlineCard') return node.attrs?.url || '';
+  if (type === 'emoji') return node.attrs?.shortName || '';
+
+  const inner = Array.isArray(node.content) ? node.content.map(extractAdfText).join('') : '';
+  if (type === 'paragraph') return `${inner}\n`;
+  if (type === 'heading') {
+    const level = Math.min(Math.max(Number(node.attrs?.level) || 3, 1), 6);
+    return `${'#'.repeat(level)} ${inner}\n`;
+  }
+  if (type === 'listItem') {
+    return `- ${inner.trim().replace(/\n+/g, '\n  ')}\n`;
+  }
+  if (type === 'bulletList' || type === 'orderedList') {
+    return `${inner}\n`;
+  }
+  if (type === 'codeBlock') {
+    return `\`\`\`\n${inner}\n\`\`\`\n`;
+  }
+  if (type === 'blockquote') {
+    return `> ${inner.trim().replace(/\n/g, '\n> ')}\n`;
+  }
+  if (type === 'tableRow') {
+    return `${(node.content || []).map((cell) => extractAdfText(cell).trim()).join(' | ')}\n`;
+  }
+  if (type === 'tableCell' || type === 'tableHeader') {
+    return `${inner.trim()} `;
+  }
+  return inner;
+}
+
 export function parseJiraIssuePayload(data, baseUrl = '') {
   const fields = data?.fields || {};
   const key = data?.key || '';
@@ -40,12 +85,14 @@ export function parseJiraIssuePayload(data, baseUrl = '') {
   const isBug = /bug|缺陷|故障|线上问题/i.test(issueType);
   const sprintName = extractSprintNameFromFields(fields);
   const sprintDate = sprintName ? parseSprintDate(sprintName) : '';
+  const description = extractAdfText(fields.description).replace(/\n{3,}/g, '\n\n').trim();
   const subtasks = Array.isArray(fields.subtasks)
     ? fields.subtasks.map((st) => ({
         key: st.key || '',
         summary: st.fields?.summary || '',
         status: st.fields?.status?.name || '',
         issueType: st.fields?.issuetype?.name || '',
+        assignee: st.fields?.assignee?.displayName || '',
       }))
     : [];
 
@@ -53,6 +100,7 @@ export function parseJiraIssuePayload(data, baseUrl = '') {
     key,
     url: baseUrl ? `${normalizeBaseUrl(baseUrl)}/browse/${key}` : '',
     summary: fields.summary || '',
+    description,
     status: fields.status?.name || '',
     issueType,
     isBug,

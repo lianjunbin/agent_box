@@ -16,6 +16,7 @@ import SettingsModal from './components/SettingsModal.vue';
 import CategoryManagerModal from './components/CategoryManagerModal.vue';
 import IntegrationsModal from './components/IntegrationsModal.vue';
 import DingTalkSendModal from './components/DingTalkSendModal.vue';
+import JiraWorkbenchView from './components/JiraWorkbenchView.vue';
 
 const OTHER_GROUP = '其他';
 
@@ -489,6 +490,20 @@ onUnmounted(() => {
     />
 
     <main class="main-area">
+      <JiraWorkbenchView
+        v-if="activeFilter === 'jira-workbench'"
+        :dingtalk-config="config.integrations?.dingtalk || { webhooks: [], contacts: [] }"
+        :clients="clients"
+        :jira-ready="Boolean(config.integrations?.jira?.hasToken)"
+        @toast="showToast"
+        @open-url="handleOpenUrl"
+        @open-client="handleOpenClient"
+        @open-integrations="showIntegrations = true"
+        @create-for-jira="crossBranchModalState = { paths: $event.paths, jira: $event.jira }"
+        @checkout="handleCrossCheckout"
+      />
+
+      <template v-else>
       <header class="topbar">
         <div class="search-box search-box-flex">
           <input
@@ -601,6 +616,7 @@ onUnmounted(() => {
           @dev-logs="devLogsRepoPath = $event"
         />
       </div>
+      </template>
     </main>
   </div>
 

@@ -49,6 +49,14 @@ function toggleExpand(groupName) {
       </button>
       <button
         class="nav-item"
+        :class="{ active: activeFilter === 'jira-workbench' }"
+        @click="emit('select-filter', 'jira-workbench')"
+      >
+        <span>Jira 需求与 @小哥</span>
+        <span class="badge" :class="jiraReady ? 'badge-group' : ''">{{ jiraReady ? '可用' : '未配' }}</span>
+      </button>
+      <button
+        class="nav-item"
         :class="{ active: activeFilter === 'has-wt' }"
         @click="emit('select-filter', 'has-wt')"
       >

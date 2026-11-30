@@ -60,7 +60,7 @@ const DEFAULT_PROJECT_PRESETS = {
   'evoto-web': { alias: 'Evoto 官网', group: '海外', subGroup: 'Evoto 官网' },
   'evoto-web-landings': { alias: 'Evoto 落地页', group: '海外', subGroup: 'Evoto 官网' },
   'evoto-video-web': { alias: 'Evoto Video', group: '海外', subGroup: 'Evoto Video' },
-  'instant-web': { alias: 'Instant Web', group: '海外', subGroup: 'Instant' },
+  'instant-web': { alias: 'Instant 官网', group: '海外', subGroup: 'Instant' },
   'evoto-admin': { alias: 'Evoto 管理后台', group: '海外', subGroup: '后台' },
   'evoto-admin-h5': { alias: 'Evoto 后台 H5', group: '海外', subGroup: '后台' },
   'evoto-distributor-admin-web': { alias: 'Evoto 分销商后台', group: '海外', subGroup: '后台' },

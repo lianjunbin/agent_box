@@ -30,7 +30,10 @@ const emit = defineEmits(['select', 'copy-branch']);
       <div class="col-name">
         <div class="row-title-line">
           <span class="row-alias">{{ p.alias || p.name }}</span>
-          <span v-if="showGroupTag" class="badge badge-group">{{ p.group }}</span>
+          <span v-if="showGroupTag" class="badge badge-group">
+            {{ p.subGroup ? `${p.group} · ${p.subGroup}` : p.group }}
+          </span>
+          <span v-else-if="p.subGroup" class="badge">{{ p.subGroup }}</span>
           <span v-if="p.hidden" class="badge">已隐藏</span>
           <span
             v-if="devServers[p.mainRepo.path]?.running || devServers[p.prototypeWorktree.path]?.running"

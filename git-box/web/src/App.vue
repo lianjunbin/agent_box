@@ -176,15 +176,41 @@ const sidebarCounts = computed(() => ({
   running: Object.values(devServers.value).filter((s) => s.running).length,
 }));
 
-const businessGroups = computed(() =>
-  (config.value.groups || [])
-    .filter((g) => g !== OTHER_GROUP)
-    .map((name) => ({
-      name,
-      count: projects.value.filter((p) => p.group === name).length,
-    }))
-    .filter((g) => g.count > 0 || ['国内', '海外', '公共组件与SDK'].includes(g.name))
-);
+const SUBGROUP_ORDER = {
+  国内: ['后台', '商家后台', '官网', '内嵌', '小程序'],
+  海外: ['Evoto 官网', 'Evoto Video', 'Instant', '后台', '商家后台'],
+};
+
+const groupTree = computed(() => {
+  const orderedTopGroups = (config.value.groups || []).filter((g) => g !== OTHER_GROUP);
+  return orderedTopGroups
+    .map((groupName) => {
+      const items = projects.value.filter((p) => p.group === groupName);
+      const subMap = new Map();
+      for (const p of items) {
+        const sub = (p.subGroup || '').trim();
+        if (!sub) continue;
+        subMap.set(sub, (subMap.get(sub) || 0) + 1);
+      }
+      const prefOrder = SUBGROUP_ORDER[groupName] || [];
+      const children = Array.from(subMap.entries())
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => {
+          const ia = prefOrder.indexOf(a.name);
+          const ib = prefOrder.indexOf(b.name);
+          if (ia >= 0 && ib >= 0) return ia - ib;
+          if (ia >= 0) return -1;
+          if (ib >= 0) return 1;
+          return a.name.localeCompare(b.name);
+        });
+      return {
+        name: groupName,
+        count: items.length,
+        children,
+      };
+    })
+    .filter((g) => g.count > 0 || ['国内', '海外', '公共组件与SDK'].includes(g.name));
+});
 
 const scopedProjects = computed(() =>
   projects.value.filter((p) => {
@@ -199,6 +225,10 @@ const scopedProjects = computed(() =>
     }
     if (activeFilter.value.startsWith('group:')) {
       return p.group === activeFilter.value.slice('group:'.length);
+    }
+    if (activeFilter.value.startsWith('subgroup:')) {
+      const [grp, sub] = activeFilter.value.slice('subgroup:'.length).split('::');
+      return p.group === grp && (p.subGroup || '') === sub;
     }
     return true;
   })
@@ -221,6 +251,7 @@ const filteredProjects = computed(() => {
       p.alias,
       p.name,
       p.group,
+      p.subGroup,
       p.mainRepo.status?.branch,
       p.prototypeWorktree.status?.branch,
     ]
@@ -425,7 +456,7 @@ onUnmounted(() => {
     <SidebarNav
       :active-filter="activeFilter"
       :counts="sidebarCounts"
-      :business-groups="businessGroups"
+      :group-tree="groupTree"
       v-model:include-hidden="includeHidden"
       @select-filter="handleSelectFilter"
       @open-settings="showSettings = true"

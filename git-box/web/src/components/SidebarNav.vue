@@ -1,12 +1,23 @@
 <script setup>
+import { ref } from 'vue';
+
 defineProps({
   activeFilter: { type: String, required: true },
   counts: { type: Object, required: true },
-  businessGroups: { type: Array, required: true },
+  groupTree: { type: Array, required: true },
   includeHidden: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-settings', 'open-categories']);
+
+const collapsedMap = ref({});
+
+function toggleExpand(groupName) {
+  collapsedMap.value = {
+    ...collapsedMap.value,
+    [groupName]: !collapsedMap.value[groupName],
+  };
+}
 </script>
 
 <template>
@@ -26,7 +37,7 @@ const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-setting
         :class="{ active: activeFilter === 'work' }"
         @click="emit('select-filter', 'work')"
       >
-        <span>业务项目</span>
+        <span>全部业务项目</span>
         <span class="badge">{{ counts.work }}</span>
       </button>
       <button
@@ -57,17 +68,41 @@ const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-setting
     </div>
 
     <div class="nav-section">
-      <div class="nav-label">业务分组</div>
-      <button
-        v-for="g in businessGroups"
-        :key="g.name"
-        class="nav-item"
-        :class="{ active: activeFilter === `group:${g.name}` }"
-        @click="emit('select-filter', `group:${g.name}`)"
-      >
-        <span>{{ g.name }}</span>
-        <span class="badge">{{ g.count }}</span>
-      </button>
+      <div class="nav-label">业务分类</div>
+      <div v-for="g in groupTree" :key="g.name" class="tree-group">
+        <div
+          class="nav-item tree-parent"
+          :class="{ active: activeFilter === `group:${g.name}` }"
+          @click="emit('select-filter', `group:${g.name}`)"
+        >
+          <span class="tree-parent-left">
+            <button
+              v-if="g.children.length > 0"
+              type="button"
+              class="tree-arrow"
+              @click.stop="toggleExpand(g.name)"
+            >
+              {{ collapsedMap[g.name] ? '▸' : '▾' }}
+            </button>
+            <span v-else class="tree-arrow-spacer"></span>
+            <span>{{ g.name }}</span>
+          </span>
+          <span class="badge">{{ g.count }}</span>
+        </div>
+
+        <div v-if="g.children.length > 0 && !collapsedMap[g.name]" class="tree-children">
+          <button
+            v-for="sub in g.children"
+            :key="sub.name"
+            class="nav-item tree-child"
+            :class="{ active: activeFilter === `subgroup:${g.name}::${sub.name}` }"
+            @click="emit('select-filter', `subgroup:${g.name}::${sub.name}`)"
+          >
+            <span>{{ sub.name }}</span>
+            <span class="badge">{{ sub.count }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="nav-section">

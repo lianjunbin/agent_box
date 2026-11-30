@@ -130,6 +130,58 @@ html, body {
   box-shadow: var(--shadow);
 }
 
+.tree-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tree-parent {
+  padding-left: 6px;
+}
+
+.tree-parent-left {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tree-arrow {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
+.tree-arrow:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text);
+}
+
+.tree-arrow-spacer {
+  width: 16px;
+  display: inline-block;
+}
+
+.tree-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 18px;
+}
+
+.tree-child {
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
 .sidebar-footer {
   margin-top: auto;
   display: flex;
@@ -278,7 +330,7 @@ html, body {
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(190px, 1.15fr) minmax(190px, 1.15fr) minmax(150px, 0.95fr);
+  grid-template-columns: minmax(155px, 0.85fr) minmax(240px, 1.45fr) minmax(190px, 1.1fr);
   gap: 12px;
   padding: 8px 16px;
   font-size: 11px;
@@ -290,7 +342,7 @@ html, body {
 
 .repo-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.15fr) minmax(190px, 1.15fr) minmax(150px, 0.95fr);
+  grid-template-columns: minmax(155px, 0.85fr) minmax(240px, 1.45fr) minmax(190px, 1.1fr);
   gap: 12px;
   align-items: center;
   padding: 9px 16px;
@@ -344,6 +396,7 @@ html, body {
 .row-branch-line {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   min-width: 0;
 }
@@ -354,11 +407,11 @@ html, body {
   font-weight: 500;
   background: #f3f4f6;
   color: #1f2937;
-  padding: 2px 7px;
+  padding: 3px 7px;
   border-radius: 5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.4;
   max-width: 100%;
 }
 

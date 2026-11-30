@@ -26,6 +26,7 @@ const rows = ref(
     name: p.name,
     alias: p.alias || '',
     group: p.group || OTHER_GROUP,
+    subGroup: p.subGroup || '',
     hidden: Boolean(p.hidden),
   }))
 );
@@ -99,6 +100,7 @@ async function saveAll() {
       projectMap[r.key] = {
         alias: r.alias.trim(),
         group: r.group,
+        subGroup: r.subGroup.trim(),
         hidden: r.hidden,
       };
     }
@@ -195,6 +197,12 @@ async function saveAll() {
               >
                 {{ g }}
               </button>
+              <input
+                v-model="r.subGroup"
+                class="cat-alias-input"
+                style="width: 112px"
+                placeholder="二级分类(如后台)"
+              />
             </div>
 
             <label class="toggle-row" style="flex-shrink: 0">

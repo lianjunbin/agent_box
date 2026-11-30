@@ -26,16 +26,46 @@ export class ConfigStore {
     try {
       const raw = await fs.readFile(this.configPath, 'utf8');
       const parsed = JSON.parse(raw);
+
+      // 平滑迁移早期遗留的 Pixcake / Evoto 顶层分组到 国内 / 海外
+      const legacyGroupMap = { Pixcake: '国内', Evoto: '海外' };
+      const rawGroups = Array.isArray(parsed.groups) && parsed.groups.length > 0
+        ? parsed.groups
+        : defaults.groups;
+      const migratedGroups = Array.from(
+        new Set(
+          rawGroups
+            .map((g) => legacyGroupMap[g] || g)
+            .filter(Boolean)
+        )
+      );
+      for (const req of ['国内', '海外', '公共组件与SDK', '其他']) {
+        if (!migratedGroups.includes(req)) {
+          const idx = migratedGroups.indexOf('其他');
+          if (idx >= 0 && req !== '其他') migratedGroups.splice(idx, 0, req);
+          else migratedGroups.push(req);
+        }
+      }
+
+      const rawProjects = parsed.projects && typeof parsed.projects === 'object' ? parsed.projects : {};
+      const migratedProjects = {};
+      for (const [k, v] of Object.entries(rawProjects)) {
+        if (v && typeof v === 'object') {
+          migratedProjects[k] = {
+            ...v,
+            group: v.group ? (legacyGroupMap[v.group] || v.group) : v.group,
+          };
+        }
+      }
+
       return {
         ...defaults,
         ...parsed,
         scanDirs: Array.isArray(parsed.scanDirs) && parsed.scanDirs.length > 0
           ? parsed.scanDirs
           : defaults.scanDirs,
-        groups: Array.isArray(parsed.groups) && parsed.groups.length > 0
-          ? parsed.groups
-          : defaults.groups,
-        projects: parsed.projects && typeof parsed.projects === 'object' ? parsed.projects : {},
+        groups: migratedGroups,
+        projects: migratedProjects,
       };
     } catch (err) {
       if (err && err.code === 'ENOENT') {

@@ -138,10 +138,17 @@ export function createAppServer({
       }
 
       if (pathname === '/api/git/fetch-all' && req.method === 'POST') {
+        const body = await readJsonBody(req).catch(() => ({}));
         const config = await configStore.load();
         const projects = await scanWorkspaceProjects(config, { includeHidden: false });
+        const targetPaths = Array.isArray(body.repoPaths) && body.repoPaths.length > 0
+          ? new Set(body.repoPaths)
+          : null;
+        const targets = targetPaths
+          ? projects.filter((p) => targetPaths.has(p.mainRepo.path))
+          : projects;
         const results = await Promise.all(
-          projects.map(async (p) => {
+          targets.map(async (p) => {
             try {
               await fetchRepo(p.mainRepo.path);
               return { key: p.key, ok: true };

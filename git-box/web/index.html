@@ -18,10 +18,10 @@
       </div>
 
       <div class="nav-section">
-        <div class="nav-label">视图</div>
-        <button class="nav-item active" data-filter="all">
-          <span>全部项目</span>
-          <span class="badge" id="count-all">0</span>
+        <div class="nav-label">日常工作台</div>
+        <button class="nav-item active" data-filter="work">
+          <span>业务项目</span>
+          <span class="badge" id="count-work">0</span>
         </button>
         <button class="nav-item" data-filter="has-wt">
           <span>有原型工作区</span>
@@ -40,6 +40,14 @@
       <div class="nav-section">
         <div class="nav-label">业务分组</div>
         <div id="group-nav-list"></div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">维护与归档</div>
+        <button class="nav-item" data-filter="other">
+          <span>其他 / 非日常项目</span>
+          <span class="badge" id="count-other">0</span>
+        </button>
       </div>
 
       <div class="sidebar-footer">
@@ -65,6 +73,8 @@
           <button class="btn btn-primary" id="btn-refresh">刷新状态</button>
         </div>
       </header>
+
+      <section class="filter-bar" id="filter-bar"></section>
 
       <section class="summary-bar" id="summary-bar"></section>
 

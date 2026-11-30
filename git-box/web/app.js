@@ -1,14 +1,21 @@
+const OTHER_GROUP = '其他';
+
 const state = {
   config: { scanDirs: [], groups: [], projects: {} },
   clients: [],
   projects: [],
   devServers: {},
-  activeFilter: 'all', // all | has-wt | legacy | running | group:<name>
+  activeFilter: 'work', // work | has-wt | legacy | running | other | group:<name>
+  statusFilter: 'all', // all | dirty | behind | ahead | has-wt
   search: '',
   includeHidden: false,
   loading: false,
   logPollTimer: null,
 };
+
+function isOtherProject(p) {
+  return (p.group || OTHER_GROUP) === OTHER_GROUP;
+}
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
@@ -78,20 +85,48 @@ async function loadWorkspace() {
   }
 }
 
-function getFilteredProjects() {
-  const kw = state.search.trim().toLowerCase();
+function getBaseScopedProjects() {
   return state.projects.filter((p) => {
-    if (state.activeFilter === 'has-wt' && p.prototypeWorktree.mode === 'missing') return false;
-    if (state.activeFilter === 'legacy' && p.prototypeWorktree.mode !== 'legacy_multi') return false;
+    if (state.activeFilter === 'work') return !isOtherProject(p);
+    if (state.activeFilter === 'other') return isOtherProject(p);
+    if (state.activeFilter === 'has-wt') return p.prototypeWorktree.mode !== 'missing';
+    if (state.activeFilter === 'legacy') return p.prototypeWorktree.mode === 'legacy_multi';
     if (state.activeFilter === 'running') {
       const mRun = state.devServers[p.mainRepo.path]?.running;
       const wRun = state.devServers[p.prototypeWorktree.path]?.running;
-      if (!mRun && !wRun) return false;
+      return Boolean(mRun || wRun);
     }
     if (state.activeFilter.startsWith('group:')) {
       const grp = state.activeFilter.slice('group:'.length);
-      if (p.group !== grp) return false;
+      return p.group === grp;
     }
+    return true;
+  });
+}
+
+function matchStatusFilter(p, filterKey) {
+  if (filterKey === 'all') return true;
+  const mst = p.mainRepo.status;
+  const wst = p.prototypeWorktree.status;
+  if (filterKey === 'dirty') {
+    return (mst?.dirtyCount || 0) > 0 || (wst?.dirtyCount || 0) > 0;
+  }
+  if (filterKey === 'behind') {
+    return (mst?.behind || 0) > 0 || (wst?.behind || 0) > 0;
+  }
+  if (filterKey === 'ahead') {
+    return (mst?.ahead || 0) > 0 || (wst?.ahead || 0) > 0;
+  }
+  if (filterKey === 'has-wt') {
+    return p.prototypeWorktree.mode !== 'missing';
+  }
+  return true;
+}
+
+function getFilteredProjects() {
+  const kw = state.search.trim().toLowerCase();
+  return getBaseScopedProjects().filter((p) => {
+    if (!matchStatusFilter(p, state.statusFilter)) return false;
     if (!kw) return true;
     const haystack = [
       p.alias,
@@ -108,18 +143,20 @@ function getFilteredProjects() {
 }
 
 function renderSidebar() {
-  const all = state.projects.length;
+  const workCount = state.projects.filter((p) => !isOtherProject(p)).length;
+  const otherCount = state.projects.filter((p) => isOtherProject(p)).length;
   const hasWt = state.projects.filter((p) => p.prototypeWorktree.mode !== 'missing').length;
   const legacy = state.projects.filter((p) => p.prototypeWorktree.mode === 'legacy_multi').length;
   const running = Object.values(state.devServers).filter((s) => s.running).length;
 
-  document.getElementById('count-all').textContent = all;
+  document.getElementById('count-work').textContent = workCount;
+  document.getElementById('count-other').textContent = otherCount;
   document.getElementById('count-wt').textContent = hasWt;
   document.getElementById('count-legacy').textContent = legacy;
   document.getElementById('count-running').textContent = running;
 
   const groupNav = document.getElementById('group-nav-list');
-  const groups = state.config.groups || [];
+  const groups = (state.config.groups || []).filter((g) => g !== OTHER_GROUP);
   groupNav.innerHTML = groups
     .map((g) => {
       const cnt = state.projects.filter((p) => p.group === g).length;
@@ -137,9 +174,54 @@ function renderSidebar() {
     btn.classList.toggle('active', btn.dataset.filter === state.activeFilter);
     btn.onclick = () => {
       state.activeFilter = btn.dataset.filter;
+      state.statusFilter = 'all';
       renderAll();
     };
   });
+}
+
+function renderFilterBar() {
+  const scoped = getBaseScopedProjects();
+  const chips = [
+    { id: 'all', label: '全部', count: scoped.length },
+    { id: 'dirty', label: '有未提交改动', count: scoped.filter((p) => matchStatusFilter(p, 'dirty')).length },
+    { id: 'behind', label: '落后远端 ↓', count: scoped.filter((p) => matchStatusFilter(p, 'behind')).length },
+    { id: 'ahead', label: '待推送 ↑', count: scoped.filter((p) => matchStatusFilter(p, 'ahead')).length },
+    { id: 'has-wt', label: '含原型工作区', count: scoped.filter((p) => matchStatusFilter(p, 'has-wt')).length },
+  ];
+
+  const hasExtraFilter = state.statusFilter !== 'all' || state.search.trim() !== '';
+  const bar = document.getElementById('filter-bar');
+  bar.innerHTML = `
+    <span class="filter-label">快速过滤：</span>
+    ${chips
+      .map(
+        (c) => `
+      <button class="chip ${state.statusFilter === c.id ? 'active' : ''}" data-status-filter="${c.id}">
+        <span>${c.label}</span>
+        <span class="badge">${c.count}</span>
+      </button>
+    `
+      )
+      .join('')}
+    ${hasExtraFilter ? `<button class="btn btn-xs btn-ghost" id="btn-clear-filters">清空筛选</button>` : ''}
+  `;
+
+  bar.querySelectorAll('[data-status-filter]').forEach((btn) => {
+    btn.onclick = () => {
+      state.statusFilter = btn.dataset.statusFilter;
+      renderAll();
+    };
+  });
+  const clearBtn = document.getElementById('btn-clear-filters');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      state.statusFilter = 'all';
+      state.search = '';
+      document.getElementById('search-input').value = '';
+      renderAll();
+    };
+  }
 }
 
 function renderDevControls(repoPath, projectKey, devScript) {
@@ -297,7 +379,12 @@ function renderProjects() {
             </div>
             <div class="card-header-actions">
               <button class="btn btn-xs" data-action="fetch" data-path="${escapeHtml(p.mainRepo.path)}">Fetch</button>
-              <button class="btn btn-xs" data-action="edit-project" data-key="${escapeHtml(p.key)}">别名/分组</button>
+              <button class="btn btn-xs" data-action="edit-project" data-key="${escapeHtml(p.key)}">${state.activeFilter === 'other' ? '移入业务分组' : '别名/分组'}</button>
+              ${
+                state.activeFilter === 'other' && !p.hidden
+                  ? `<button class="btn btn-xs btn-ghost" data-action="quick-hide" data-key="${escapeHtml(p.key)}">隐藏</button>`
+                  : ''
+              }
             </div>
           </div>
 
@@ -331,6 +418,7 @@ function renderProjects() {
 
 function renderAll() {
   renderSidebar();
+  renderFilterBar();
   renderProjects();
 }
 
@@ -807,6 +895,7 @@ document.getElementById('modal-backdrop').onclick = (e) => {
 
 document.getElementById('search-input').oninput = (e) => {
   state.search = e.target.value;
+  renderFilterBar();
   renderProjects();
 };
 
@@ -823,13 +912,21 @@ document.getElementById('btn-refresh').onclick = () => {
 
 document.getElementById('btn-fetch-all').onclick = async () => {
   const btn = document.getElementById('btn-fetch-all');
+  const targets = getFilteredProjects().map((p) => p.mainRepo.path);
+  if (targets.length === 0) {
+    toast('当前筛选结果没有可 Fetch 的仓库');
+    return;
+  }
   btn.disabled = true;
-  btn.textContent = 'Fetch 中...';
+  btn.textContent = `Fetch 中 (${targets.length})...`;
   try {
-    const res = await api('/api/git/fetch-all', { method: 'POST' });
+    const res = await api('/api/git/fetch-all', {
+      method: 'POST',
+      body: JSON.stringify({ repoPaths: targets }),
+    });
     const okCount = (res.results || []).filter((r) => r.ok).length;
     const failCount = (res.results || []).length - okCount;
-    toast(`全部 Fetch 完成：成功 ${okCount} 个${failCount ? `，失败 ${failCount} 个` : ''}`, failCount ? 'info' : 'ok');
+    toast(`Fetch 完成：成功 ${okCount} 个${failCount ? `，失败 ${failCount} 个` : ''}`, failCount ? 'info' : 'ok');
     await loadWorkspace();
   } catch (err) {
     toast(`批量 Fetch 失败：${err.message}`, 'error');
@@ -859,6 +956,13 @@ document.getElementById('project-list').addEventListener('click', async (e) => {
       showCommitModal(btn.dataset.path);
     } else if (action === 'edit-project') {
       showProjectEditModal(btn.dataset.key);
+    } else if (action === 'quick-hide') {
+      await api('/api/config/project', {
+        method: 'POST',
+        body: JSON.stringify({ projectKey: btn.dataset.key, patch: { hidden: true } }),
+      });
+      toast('已隐藏该项目（可在左下角勾选“显示已隐藏项目”恢复）', 'ok');
+      await loadWorkspace();
     } else if (action === 'inspect-legacy') {
       showLegacyInspectModal(btn.dataset.main, btn.dataset.wt, btn.dataset.name);
     } else if (action === 'init-wt') {

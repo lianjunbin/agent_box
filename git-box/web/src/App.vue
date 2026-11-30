@@ -3,7 +3,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { api } from './api.js';
 import SidebarNav from './components/SidebarNav.vue';
 import FilterBar from './components/FilterBar.vue';
-import ProjectCard from './components/ProjectCard.vue';
+import ProjectListTable from './components/ProjectListTable.vue';
+import ProjectDetailPanel from './components/ProjectDetailPanel.vue';
 import BranchModal from './components/BranchModal.vue';
 import CommitModal from './components/CommitModal.vue';
 import LegacyMigrateModal from './components/LegacyMigrateModal.vue';
@@ -25,6 +26,7 @@ const search = ref('');
 const includeHidden = ref(false);
 const loading = ref(true);
 const fetchingAll = ref(false);
+const selectedKey = ref('');
 
 const toasts = ref([]);
 let toastSeq = 0;
@@ -133,6 +135,17 @@ const filteredProjects = computed(() => {
       .toLowerCase();
     return haystack.includes(kw);
   });
+});
+
+const selectedProject = computed(() => {
+  if (!filteredProjects.value.length) return null;
+  return filteredProjects.value.find((p) => p.key === selectedKey.value) || filteredProjects.value[0];
+});
+
+watch(filteredProjects, (list) => {
+  if (list.length > 0 && !list.some((p) => p.key === selectedKey.value)) {
+    selectedKey.value = list[0].key;
+  }
 });
 
 async function loadWorkspace() {
@@ -353,15 +366,25 @@ onUnmounted(() => {
         </span>
       </section>
 
-      <section class="project-list">
-        <div v-if="loading && projects.length === 0" class="empty-state">正在扫描本地仓库...</div>
-        <div v-else-if="filteredProjects.length === 0" class="empty-state">
-          没有匹配的仓库。可以调整过滤条件或搜索词，或在左下角设置扫描目录。
-        </div>
-        <ProjectCard
-          v-for="p in filteredProjects"
-          :key="p.key"
-          :project="p"
+      <div class="workspace-split">
+        <section class="project-list-pane">
+          <div v-if="loading && projects.length === 0" class="empty-state">正在扫描本地仓库...</div>
+          <div v-else-if="filteredProjects.length === 0" class="empty-state">
+            没有匹配的仓库。可以调整过滤条件或搜索词，或在左侧打开「分类管理」。
+          </div>
+          <ProjectListTable
+            v-else
+            :projects="filteredProjects"
+            :selected-key="selectedProject?.key || ''"
+            :dev-servers="devServers"
+            :show-group-tag="!activeFilter.startsWith('group:')"
+            @select="selectedKey = $event"
+            @copy-branch="handleCopyBranch"
+          />
+        </section>
+
+        <ProjectDetailPanel
+          :project="selectedProject"
           :clients="clients"
           :dev-servers="devServers"
           :is-other-view="activeFilter === 'other'"
@@ -381,7 +404,7 @@ onUnmounted(() => {
           @dev-stop="handleDevStop"
           @dev-logs="devLogsRepoPath = $event"
         />
-      </section>
+      </div>
     </main>
   </div>
 

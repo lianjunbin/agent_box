@@ -34,12 +34,55 @@ async function detectWorktreeMode(worktreesDir) {
   return { mode: 'empty_dir', legacyCount: 0, legacyNames: [] };
 }
 
+const DEFAULT_PROJECT_PRESETS = {
+  // 国内（像素蛋糕 / Pixcake / 商业后台等）
+  'pixcake-admin-web': { alias: '蛋糕老后台', group: '国内' },
+  'pixcake-admin-permission-web': { alias: '新权限后台', group: '国内' },
+  'pixcake-admin-resource-web': { alias: '资源平台', group: '国内' },
+  'pixcake-admin-subsystem-finance-web': { alias: '财务平台', group: '国内' },
+  'pixcake-admin-subsystem-crm-web': { alias: 'CRM 平台', group: '国内' },
+  'pixcake-admin-subsystem-activity-web': { alias: '活动平台', group: '国内' },
+  'pixcake-admin-subsystem-infra-web': { alias: '基础架构平台', group: '国内' },
+  'pixcake-external-admin': { alias: '商家/外部后台', group: '国内' },
+  'pixcake-guide-admin-web': { alias: '引导管理后台', group: '国内' },
+  'pixcake-notification-web': { alias: '消息通知平台', group: '国内' },
+  'pixcake-tag-admin-web': { alias: '标签管理后台', group: '国内' },
+  'pixcake-training-platform': { alias: '培训平台', group: '国内' },
+  'pixcake-inline-web': { alias: '在线修图 Web', group: '国内' },
+  'pixcake-web-2.0': { alias: '像素蛋糕官网 2.0', group: '国内' },
+  'pixcake-miniprogram-wx': { alias: '像素蛋糕小程序', group: '国内' },
+  'pixcheese-miniprogram': { alias: '像素芝士小程序', group: '国内' },
+  'pixsoda-web': { alias: 'Pixsoda Web', group: '国内' },
+  'pixsoda-framer': { alias: 'Pixsoda Framer', group: '国内' },
+  'business-admin': { alias: '商业后台', group: '国内' },
+
+  // 海外（Evoto / Instant / Video 等）
+  'evoto-admin': { alias: 'Evoto 管理后台', group: '海外' },
+  'evoto-admin-h5': { alias: 'Evoto 后台 H5', group: '海外' },
+  'evoto-business-admin': { alias: 'Evoto 商家后台', group: '海外' },
+  'evoto-distributor-admin-web': { alias: 'Evoto 分销商后台', group: '海外' },
+  'evoto-information-admin-web': { alias: 'Evoto 资讯后台', group: '海外' },
+  'evoto-protocol-admin-web': { alias: 'Evoto 协议后台', group: '海外' },
+  'evoto-tag-admin-web': { alias: 'Evoto 标签后台', group: '海外' },
+  'evoto-video-web': { alias: 'Evoto Video', group: '海外' },
+  'evoto-web': { alias: 'Evoto 官网', group: '海外' },
+  'evoto-web-landings': { alias: 'Evoto 落地页', group: '海外' },
+  'instant-web': { alias: 'Instant Web', group: '海外' },
+};
+
 export function inferDefaultGroup(repoName, alias = '') {
+  if (DEFAULT_PROJECT_PRESETS[repoName]) {
+    return DEFAULT_PROJECT_PRESETS[repoName].group;
+  }
   const text = `${repoName} ${alias}`.toLowerCase();
-  if (/(^|[-_])(evoto|ep)([-_]|$)|evoto/.test(text)) return '海外';
+  if (/(^|[-_])(evoto|ep|instant)([-_]|$)|evoto|instant/.test(text)) return '海外';
   if (/(^|[-_])(pixcake|pix)([-_]|$)|pixcake|pixcheese|pixsoda|蛋糕/.test(text)) return '国内';
   if (text.includes('sdk') || text.includes('component')) return '公共组件与SDK';
   return '其他';
+}
+
+export function inferDefaultAlias(repoName) {
+  return DEFAULT_PROJECT_PRESETS[repoName]?.alias || '';
 }
 
 export async function scanWorkspaceProjects(config, { includeHidden = false } = {}) {
@@ -105,7 +148,7 @@ export async function scanWorkspaceProjects(config, { includeHidden = false } = 
         return {
           key: item.name,
           name: item.name,
-          alias: meta.alias || '',
+          alias: meta.alias || inferDefaultAlias(item.name),
           group: meta.group || inferDefaultGroup(item.name, meta.alias || ''),
           hidden: Boolean(meta.hidden),
           devScript: meta.devScript || '',

@@ -78,9 +78,9 @@ function autoClassifyByRegion() {
   }
   for (const r of rows.value) {
     const text = `${r.name} ${r.alias}`.toLowerCase();
-    if (/(^|[-_])(evoto|ep)([-_]|$)|evoto/.test(text)) {
+    if (/(^|[-_])(evoto|ep|instant)([-_]|$)|evoto|instant/.test(text)) {
       r.group = '海外';
-    } else if (/(^|[-_])(pixcake|pix)([-_]|$)|pixcake|pixcheese|pixsoda|蛋糕/.test(text)) {
+    } else if (/(^|[-_])(pixcake|pix)([-_]|$)|pixcake|pixcheese|pixsoda|business-admin|蛋糕/.test(text)) {
       r.group = '国内';
     } else if (text.includes('sdk') || text.includes('component')) {
       r.group = '公共组件与SDK';

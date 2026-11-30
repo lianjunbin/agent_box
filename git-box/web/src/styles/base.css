@@ -1463,6 +1463,33 @@ html, body {
   align-items: center;
 }
 
+.guide-card {
+  background: #f8fbff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.guide-steps {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.guide-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .modal-header {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);

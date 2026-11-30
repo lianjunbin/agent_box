@@ -59,6 +59,17 @@ function removeContact(idx) {
   contacts.value.splice(idx, 1);
 }
 
+async function openAtlassianTokenPage() {
+  try {
+    await api('/api/client/open-url', {
+      method: 'POST',
+      body: JSON.stringify({ url: 'https://id.atlassian.com/manage-profile/security/api-tokens' }),
+    });
+  } catch (err) {
+    emit('toast', { msg: err.message, type: 'error' });
+  }
+}
+
 async function handleTestJira() {
   testingJira.value = true;
   try {
@@ -156,9 +167,21 @@ async function saveAll() {
 
         <!-- Jira 设置 -->
         <template v-if="tab === 'jira'">
-          <div class="notice-box notice-muted">
-            使用 Atlassian 官方 REST API v3 读取单据标题、状态、Sprint 日期与子任务。Token 仅保存在你本机
-            <code>~/Library/Application Support/git-box/config.json</code>（600 权限），不会上传或写入任何代码仓库。
+          <div class="guide-card">
+            <div class="pane-head">
+              <strong>3 步快速打通 Jira（约 15 秒）</strong>
+              <button type="button" class="btn btn-xs btn-primary" @click="openAtlassianTokenPage">
+                打开 Atlassian 令牌生成页 ↗
+              </button>
+            </div>
+            <ol class="guide-steps">
+              <li>点击右上角按钮打开 Atlassian 安全页，点击蓝色 <strong>「创建 API 令牌」</strong>；</li>
+              <li>名称随便填（如 <code>git-box</code>），点创建后复制生成的密文（<code>ATATT...</code> 开头）；</li>
+              <li>粘贴到下方 <strong>API Token</strong> 框，先点「测试 Jira 连接」，提示你的姓名后点「保存集成配置」即可。</li>
+            </ol>
+            <div class="guide-note">
+              密钥仅保存在本机 <code>~/Library/Application Support/git-box/config.json</code>（600 权限），绝不会上传或写入代码仓库。
+            </div>
           </div>
 
           <div class="form-field">
@@ -193,9 +216,13 @@ async function saveAll() {
 
         <!-- 钉钉设置 -->
         <template v-else>
-          <div class="notice-box notice-muted">
-            配置钉钉群自定义机器人 Webhook（支持加签 Secret）后，可直接从 GitBox 发需求确认 / 提测通知并 @对应同事；
-            未配置 Webhook 时也可一键复制消息并自动唤起本机钉钉客户端。
+          <div class="guide-card">
+            <strong>钉钉协作接入引导（支持零配置，或 3 步接入群自动发消息）</strong>
+            <ol class="guide-steps">
+              <li><strong>零配置立即可用</strong>：下方留空也没关系，在项目里点「钉钉协作 → 复制并打开本机钉钉」即可直接粘贴发给同事或 <code>@小哥</code>；</li>
+              <li><strong>如需一键直发群消息</strong>：在钉钉群右上角「群设置 → 智能群助手 → 添加机器人 → 自定义」，安全设置勾选 <strong>「加签」</strong>；</li>
+              <li>复制 Webhook 地址与 <code>SEC</code> 开头的加签码粘到下方，点「测试」收到群消息即通。</li>
+            </ol>
           </div>
 
           <div class="form-field">

@@ -9,6 +9,7 @@ import {
   checkoutBranch,
   commitAndPush,
   createBranch,
+  createBranchFromLatestBase,
   fetchRepo,
   getDiff,
   getRepoStatus,
@@ -18,6 +19,7 @@ import {
   migrateLegacyWorktrees,
   pullRepo,
 } from './gitService.mjs';
+import { buildBranchCandidates } from './branchNaming.mjs';
 import { detectAvailableClients, openExternalUrl, openInClient } from './clientLauncher.mjs';
 import { DevServerManager, detectPackageScript } from './devServerManager.mjs';
 
@@ -138,6 +140,50 @@ export function createAppServer({
         const body = await readJsonBody(req);
         const status = await createBranch(body.repoPath, { name: body.name, base: body.base });
         return sendJson(res, 200, { ok: true, status });
+      }
+
+      if (pathname === '/api/git/suggest-branches' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const suggestion = buildBranchCandidates({
+          type: body.type,
+          jiraInput: body.jiraInput,
+          sprintInput: body.sprintInput,
+          author: body.author,
+          slugInput: body.slugInput,
+        });
+        return sendJson(res, 200, { ok: true, ...suggestion });
+      }
+
+      if (pathname === '/api/git/batch-create-branch' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const repoPaths = Array.isArray(body.repoPaths) ? body.repoPaths.filter(Boolean) : [];
+        if (repoPaths.length === 0) {
+          return sendJson(res, 400, { ok: false, error: '请至少选择一个目标仓库' });
+        }
+        if (body.authorAbbr) {
+          await configStore.updateSettings({ authorAbbr: body.authorAbbr });
+        }
+        const results = await Promise.all(
+          repoPaths.map(async (repoPath) => {
+            try {
+              const resItem = await createBranchFromLatestBase(repoPath, {
+                name: body.branchName,
+                base: body.base || '',
+                dirtyAction: body.dirtyAction || null,
+                skipFetch: Boolean(body.skipFetch),
+              });
+              return { repoPath, ok: true, ...resItem };
+            } catch (err) {
+              return {
+                repoPath,
+                ok: false,
+                code: err.code || 'CREATE_FAILED',
+                error: err.message,
+              };
+            }
+          })
+        );
+        return sendJson(res, 200, { ok: true, results });
       }
 
       if (pathname === '/api/git/fetch' && req.method === 'POST') {

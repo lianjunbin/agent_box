@@ -268,6 +268,91 @@ export async function createBranch(repoPath, { name, base = '' } = {}) {
   return getRepoStatus(repoPath);
 }
 
+/**
+ * 解析仓库最新的远端默认主分支（优先 origin/HEAD -> origin/master -> origin/main -> origin/develop）
+ */
+export async function resolveRemoteMainRef(repoPath, preferredBase = '') {
+  const pref = String(preferredBase || '').trim();
+  if (pref) {
+    const candidates = pref.startsWith('origin/') ? [pref] : [`origin/${pref}`, pref];
+    for (const ref of candidates) {
+      const ok = await execGit(repoPath, ['rev-parse', '--verify', '--quiet', ref])
+        .then(() => true)
+        .catch(() => false);
+      if (ok) return ref;
+    }
+  }
+
+  // 尝试读取 origin/HEAD 符号引用
+  const sym = await execGit(repoPath, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+    .then((r) => r.stdout.trim())
+    .catch(() => '');
+  if (sym) return sym;
+
+  for (const ref of ['origin/master', 'origin/main', 'origin/develop', 'master', 'main', 'HEAD']) {
+    const ok = await execGit(repoPath, ['rev-parse', '--verify', '--quiet', ref])
+      .then(() => true)
+      .catch(() => false);
+    if (ok) return ref;
+  }
+  return 'HEAD';
+}
+
+/**
+ * 先 fetch 更新远端最新主分支，再基于最新主分支用 --no-track 创建并切换新分支
+ */
+export async function createBranchFromLatestBase(repoPath, {
+  name,
+  base = '',
+  dirtyAction = null,
+  skipFetch = false,
+} = {}) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName || /\s/.test(cleanName)) {
+    throw new GitActionError('分支名不能为空且不能包含空格', 'INVALID_BRANCH');
+  }
+
+  const status = await getRepoStatus(repoPath);
+  let stashMessage = null;
+  if (status.dirtyCount > 0) {
+    if (!dirtyAction) {
+      throw new GitActionError(
+        `工作区有 ${status.dirtyCount} 个未提交改动，请先处理或开启自动 Stash`,
+        'DIRTY_WORKTREE',
+        { dirtyCount: status.dirtyCount, files: status.files.slice(0, 20) }
+      );
+    }
+    if (dirtyAction === 'stash') {
+      stashMessage = `git-box auto-stash before create ${cleanName} (${new Date().toISOString().slice(0, 19)})`;
+      await execGit(repoPath, ['stash', 'push', '-u', '-m', stashMessage]);
+    } else if (dirtyAction === 'discard') {
+      await execGit(repoPath, ['reset', '--hard']);
+      await execGit(repoPath, ['clean', '-fd']);
+    }
+  }
+
+  if (!skipFetch) {
+    const hasOrigin = await execGit(repoPath, ['remote', 'get-url', 'origin'])
+      .then(() => true)
+      .catch(() => false);
+    if (hasOrigin) {
+      await execGit(repoPath, ['fetch', 'origin', '--prune']);
+    }
+  }
+
+  const baseRef = await resolveRemoteMainRef(repoPath, base);
+  const { stdout: baseHashOut } = await execGit(repoPath, ['rev-parse', '--short', baseRef]);
+  await execGit(repoPath, ['checkout', '-b', cleanName, '--no-track', baseRef]);
+
+  return {
+    branch: cleanName,
+    baseRef,
+    baseCommit: baseHashOut.trim(),
+    stashMessage,
+    status: await getRepoStatus(repoPath),
+  };
+}
+
 export async function fetchRepo(repoPath) {
   await execGit(repoPath, ['fetch', '--all', '--prune']);
   return getRepoStatus(repoPath);

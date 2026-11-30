@@ -923,6 +923,100 @@ html, body {
   gap: 5px;
 }
 
+/* 跨项目建分支与规范 Commit 表单 */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.candidate-item {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.candidate-item:hover {
+  background: #f1f5f9;
+}
+
+.candidate-item.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.candidate-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.multi-repo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.multi-repo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  background: var(--surface);
+}
+
+.multi-repo-item.checked {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.multi-repo-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.multi-repo-alias {
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.multi-repo-sub {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
 .modal-header {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);

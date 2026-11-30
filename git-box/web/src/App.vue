@@ -9,7 +9,7 @@ import BranchModal from './components/BranchModal.vue';
 import CommitModal from './components/CommitModal.vue';
 import LegacyMigrateModal from './components/LegacyMigrateModal.vue';
 import DevLogsModal from './components/DevLogsModal.vue';
-import CreateBranchModal from './components/CreateBranchModal.vue';
+import CrossProjectBranchModal from './components/CrossProjectBranchModal.vue';
 import ProjectEditModal from './components/ProjectEditModal.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import CategoryManagerModal from './components/CategoryManagerModal.vue';
@@ -36,7 +36,7 @@ const branchModal = ref(null);
 const commitRepoPath = ref(null);
 const legacyModal = ref(null);
 const devLogsRepoPath = ref(null);
-const createBranchModal = ref(null);
+const crossBranchInitialPaths = ref(null); // null 表示关闭，数组表示打开并预选的 repoPaths
 const editingProject = ref(null);
 const showSettings = ref(false);
 const showCategoryManager = ref(false);
@@ -338,11 +338,17 @@ onUnmounted(() => {
           />
         </div>
         <div class="topbar-actions">
+          <button
+            class="btn btn-primary"
+            @click="crossBranchInitialPaths = selectedProject ? [selectedProject.mainRepo.path] : []"
+          >
+            + 按 Jira 建分支
+          </button>
           <button class="btn btn-secondary" :disabled="fetchingAll" @click="handleFetchAll">
             {{ fetchingAll ? `Fetch 中 (${filteredProjects.length})...` : '全部 Fetch' }}
           </button>
-          <button class="btn btn-primary" @click="loadWorkspace(); showToast({ msg: '已刷新仓库状态' })">
-            刷新状态
+          <button class="btn btn-secondary" @click="loadWorkspace(); showToast({ msg: '已刷新仓库状态' })">
+            刷新
           </button>
         </div>
       </header>
@@ -392,7 +398,7 @@ onUnmounted(() => {
           @fetch="handleFetch"
           @pull="handlePull"
           @open-branches="branchModal = $event"
-          @open-create-branch="createBranchModal = $event"
+          @open-create-branch="crossBranchInitialPaths = [$event.repoPath]"
           @open-commit="commitRepoPath = $event"
           @edit-project="editingProject = $event"
           @quick-hide="handleQuickHide"
@@ -446,12 +452,13 @@ onUnmounted(() => {
     @toast="showToast"
   />
 
-  <CreateBranchModal
-    v-if="createBranchModal"
-    :repo-path="createBranchModal.repoPath"
-    :initial-base="createBranchModal.base"
-    @close="createBranchModal = null"
-    @done="createBranchModal = null; loadWorkspace()"
+  <CrossProjectBranchModal
+    v-if="crossBranchInitialPaths !== null"
+    :projects="projects"
+    :initial-selected-paths="crossBranchInitialPaths"
+    :default-author="config.authorAbbr || 'ljb'"
+    @close="crossBranchInitialPaths = null"
+    @done="crossBranchInitialPaths = null; loadWorkspace()"
     @toast="showToast"
   />
 

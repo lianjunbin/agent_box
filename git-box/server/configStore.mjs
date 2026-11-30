@@ -9,6 +9,7 @@ export function getDefaultConfigPath() {
 export function createDefaultConfig() {
   return {
     version: 1,
+    authorAbbr: 'ljb',
     scanDirs: [path.join(os.homedir(), 'Documents')],
     groups: ['国内', '海外', '公共组件与SDK', '其他'],
     projects: {},
@@ -89,6 +90,9 @@ export class ConfigStore {
     }
     if (Array.isArray(patch.groups)) {
       cfg.groups = Array.from(new Set(patch.groups.map((g) => String(g).trim()).filter(Boolean)));
+    }
+    if (typeof patch.authorAbbr === 'string' && patch.authorAbbr.trim()) {
+      cfg.authorAbbr = patch.authorAbbr.trim();
     }
     await this.save(cfg);
     return cfg;

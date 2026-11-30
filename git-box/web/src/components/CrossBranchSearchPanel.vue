@@ -2,6 +2,9 @@
 defineProps({
   query: { type: String, required: true },
   jiraKey: { type: String, default: '' },
+  jiraIssue: { type: Object, default: null },
+  jiraError: { type: String, default: '' },
+  jiraLoading: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   matches: { type: Array, required: true },
   clients: { type: Array, required: true },
@@ -12,8 +15,11 @@ const emit = defineEmits([
   'refresh-after-fetch',
   'checkout',
   'open-client',
+  'open-url',
   'select-project',
   'create-for-jira',
+  'open-dingtalk',
+  'open-integrations',
 ]);
 </script>
 
@@ -30,6 +36,20 @@ const emit = defineEmits([
       </div>
       <div class="detail-head-actions">
         <button
+          class="btn btn-xs"
+          @click="emit('open-dingtalk', {
+            jiraIssue,
+            jiraKey,
+            items: matches.map((m) => ({
+              project: m.project.alias || m.project.name,
+              repo: m.project.name,
+              branch: m.branches[0]?.name || ''
+            }))
+          })"
+        >
+          钉钉协作
+        </button>
+        <button
           v-if="jiraKey"
           class="btn btn-xs btn-primary"
           @click="emit('create-for-jira', jiraKey)"
@@ -37,9 +57,36 @@ const emit = defineEmits([
           + 为 {{ jiraKey }} 建分支
         </button>
         <button class="btn btn-xs" :disabled="loading" @click="emit('refresh-after-fetch')">
-          Fetch 后重查
+          同步后重查
         </button>
         <button class="icon-btn" title="收起检索结果" @click="emit('close')">✕</button>
+      </div>
+    </div>
+
+    <!-- Jira 单据详情卡片 -->
+    <div v-if="jiraKey" class="jira-issue-card">
+      <div v-if="jiraLoading" class="jira-search-sub">正在读取 Jira {{ jiraKey }} 详情...</div>
+      <div v-else-if="jiraIssue" class="jira-issue-content">
+        <div class="jira-issue-top">
+          <span class="badge" :class="jiraIssue.isBug ? 'badge-danger' : 'badge-group'">
+            {{ jiraIssue.issueType || 'Jira' }}
+          </span>
+          <strong class="jira-issue-summary">{{ jiraIssue.summary }}</strong>
+          <span class="badge badge-ok">{{ jiraIssue.status }}</span>
+          <button v-if="jiraIssue.url" class="btn btn-xs btn-ghost" @click="emit('open-url', jiraIssue.url)">
+            打开 Jira ↗
+          </button>
+        </div>
+        <div class="jira-issue-meta">
+          <span v-if="jiraIssue.sprintName">Sprint：<strong>{{ jiraIssue.sprintName }}</strong></span>
+          <span v-if="jiraIssue.assignee">经办人：{{ jiraIssue.assignee }}</span>
+          <span v-if="jiraIssue.reporter">报告人：{{ jiraIssue.reporter }}</span>
+          <span v-if="jiraIssue.subtasks?.length">子任务：{{ jiraIssue.subtasks.length }} 个</span>
+        </div>
+      </div>
+      <div v-else-if="jiraError" class="jira-issue-err">
+        <span>{{ jiraError }}</span>
+        <button class="btn btn-xs" @click="emit('open-integrations')">去配置 Jira Token</button>
       </div>
     </div>
 

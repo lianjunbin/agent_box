@@ -30,7 +30,32 @@ const finalBranchName = ref('');
 const manualEdited = ref(false);
 
 const busy = ref(false);
+const loadingJira = ref(false);
+const jiraSummaryHint = ref('');
 const batchResults = ref([]);
+
+async function fetchJiraMeta() {
+  const key = extractJiraLocal(jiraInput.value);
+  if (!key) {
+    emit('toast', { msg: '请先输入 Jira 单号或链接（如 EP-21980）', type: 'error' });
+    return;
+  }
+  loadingJira.value = true;
+  try {
+    const res = await api(`/api/jira/issue?key=${encodeURIComponent(key)}`);
+    const issue = res.issue;
+    jiraSummaryHint.value = `[${issue.issueType}] ${issue.summary}${issue.sprintName ? ` · ${issue.sprintName}` : ''}`;
+    type.value = issue.isBug ? 'hotfix' : 'feature';
+    if (issue.sprintName) {
+      sprintInput.value = issue.sprintName;
+    }
+    emit('toast', { msg: `已读取 ${issue.key}：${issue.sprintDate ? `自动匹配日期 ${issue.sprintDate}` : '已带入类型'}`, type: 'ok' });
+  } catch (err) {
+    emit('toast', { msg: err.message, type: 'error' });
+  } finally {
+    loadingJira.value = false;
+  }
+}
 
 function extractJiraLocal(text) {
   const m = String(text || '').toUpperCase().match(/\b([A-Z]{2,10}-\d+)\b/);
@@ -204,7 +229,18 @@ function repoLabelByPath(repoPath) {
               Jira 单号或链接
               <span v-if="parsedJira" class="badge badge-group" style="margin-left: 4px">{{ parsedJira }}</span>
             </label>
-            <input v-model="jiraInput" placeholder="EP-21980 或粘贴链接（可选）" autofocus />
+            <div class="search-box-flex">
+              <input v-model="jiraInput" placeholder="EP-21980 或粘贴链接" autofocus />
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="!parsedJira || loadingJira"
+                @click="fetchJiraMeta"
+              >
+                {{ loadingJira ? '读取中' : '读取 Jira' }}
+              </button>
+            </div>
+            <div v-if="jiraSummaryHint" class="jira-hint-line">{{ jiraSummaryHint }}</div>
           </div>
           <div class="form-field">
             <label>英文简述</label>

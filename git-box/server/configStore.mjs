@@ -13,6 +13,19 @@ export function createDefaultConfig() {
     scanDirs: [path.join(os.homedir(), 'Documents')],
     groups: ['国内', '海外', '公共组件与SDK', '其他'],
     projects: {},
+    integrations: {
+      jira: {
+        baseUrl: 'https://tssoft.atlassian.net',
+        email: '',
+        apiToken: '',
+      },
+      dingtalk: {
+        webhooks: [],
+        contacts: [
+          { name: '小哥', mobile: '', role: '智能体' },
+        ],
+      },
+    },
   };
 }
 
@@ -66,6 +79,20 @@ export class ConfigStore {
           : defaults.scanDirs,
         groups: migratedGroups,
         projects: migratedProjects,
+        integrations: {
+          jira: {
+            ...defaults.integrations.jira,
+            ...(parsed.integrations?.jira || {}),
+          },
+          dingtalk: {
+            webhooks: Array.isArray(parsed.integrations?.dingtalk?.webhooks)
+              ? parsed.integrations.dingtalk.webhooks
+              : defaults.integrations.dingtalk.webhooks,
+            contacts: Array.isArray(parsed.integrations?.dingtalk?.contacts)
+              ? parsed.integrations.dingtalk.contacts
+              : defaults.integrations.dingtalk.contacts,
+          },
+        },
       };
     } catch (err) {
       if (err && err.code === 'ENOENT') {
@@ -78,9 +105,50 @@ export class ConfigStore {
   async save(config) {
     await fs.mkdir(path.dirname(this.configPath), { recursive: true });
     const tmpPath = `${this.configPath}.tmp`;
-    await fs.writeFile(tmpPath, JSON.stringify(config, null, 2), 'utf8');
+    await fs.writeFile(tmpPath, JSON.stringify(config, null, 2), { encoding: 'utf8', mode: 0o600 });
     await fs.rename(tmpPath, this.configPath);
+    await fs.chmod(this.configPath, 0o600).catch(() => {});
     return config;
+  }
+
+  async updateIntegrations(patch) {
+    const cfg = await this.load();
+    const cur = cfg.integrations || createDefaultConfig().integrations;
+    if (patch.jira) {
+      const nextJira = { ...cur.jira };
+      if (typeof patch.jira.baseUrl === 'string') nextJira.baseUrl = patch.jira.baseUrl.trim();
+      if (typeof patch.jira.email === 'string') nextJira.email = patch.jira.email.trim();
+      // 仅当传入非空新 token 或显式 clearToken 时更新，避免前端留空误清空
+      if (patch.jira.clearToken) nextJira.apiToken = '';
+      else if (typeof patch.jira.apiToken === 'string' && patch.jira.apiToken.trim()) {
+        nextJira.apiToken = patch.jira.apiToken.trim();
+      }
+      cur.jira = nextJira;
+    }
+    if (patch.dingtalk) {
+      if (Array.isArray(patch.dingtalk.webhooks)) {
+        cur.dingtalk.webhooks = patch.dingtalk.webhooks
+          .filter((w) => w && w.name && w.url)
+          .map((w) => ({
+            id: w.id || `wh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: String(w.name).trim(),
+            url: String(w.url).trim(),
+            secret: String(w.secret || '').trim(),
+          }));
+      }
+      if (Array.isArray(patch.dingtalk.contacts)) {
+        cur.dingtalk.contacts = patch.dingtalk.contacts
+          .filter((c) => c && c.name)
+          .map((c) => ({
+            name: String(c.name).trim(),
+            mobile: String(c.mobile || '').trim(),
+            role: String(c.role || '').trim(),
+          }));
+      }
+    }
+    cfg.integrations = cur;
+    await this.save(cfg);
+    return cfg;
   }
 
   async updateProject(projectKey, patch) {

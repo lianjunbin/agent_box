@@ -14,6 +14,8 @@ import CrossProjectBranchModal from './components/CrossProjectBranchModal.vue';
 import ProjectEditModal from './components/ProjectEditModal.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import CategoryManagerModal from './components/CategoryManagerModal.vue';
+import IntegrationsModal from './components/IntegrationsModal.vue';
+import DingTalkSendModal from './components/DingTalkSendModal.vue';
 
 const OTHER_GROUP = '其他';
 
@@ -41,6 +43,8 @@ const crossBranchModalState = ref(null); // null 或 { paths: [], jira: '' }
 const editingProject = ref(null);
 const showSettings = ref(false);
 const showCategoryManager = ref(false);
+const showIntegrations = ref(false);
+const dingtalkContext = ref(null);
 const allProjectsForCategory = ref([]);
 
 // 全仓跨项目 Jira / 分支检索状态
@@ -49,6 +53,9 @@ const branchSearchLoading = ref(false);
 const branchSearchQuery = ref('');
 const branchSearchJiraKey = ref('');
 const branchSearchMatches = ref([]);
+const jiraIssueDetail = ref(null);
+const jiraIssueLoading = ref(false);
+const jiraIssueError = ref('');
 let searchDebounceTimer = null;
 
 function looksLikeJiraOrTicket(text) {
@@ -67,10 +74,26 @@ async function runCrossBranchSearch(rawText) {
   branchSearchVisible.value = true;
   branchSearchLoading.value = true;
   branchSearchQuery.value = q;
+  jiraIssueDetail.value = null;
+  jiraIssueError.value = '';
   try {
     const data = await api(`/api/git/search-branches?q=${encodeURIComponent(q)}`);
     branchSearchJiraKey.value = data.jiraKey || '';
     branchSearchMatches.value = data.matches || [];
+
+    if (data.jiraKey) {
+      jiraIssueLoading.value = true;
+      api(`/api/jira/issue?key=${encodeURIComponent(data.jiraKey)}`)
+        .then((res) => {
+          jiraIssueDetail.value = res.issue || null;
+        })
+        .catch((err) => {
+          jiraIssueError.value = err.message;
+        })
+        .finally(() => {
+          jiraIssueLoading.value = false;
+        });
+    }
   } catch (err) {
     showToast({ msg: `跨仓检索失败：${err.message}`, type: 'error' });
   } finally {
@@ -457,10 +480,12 @@ onUnmounted(() => {
       :active-filter="activeFilter"
       :counts="sidebarCounts"
       :group-tree="groupTree"
+      :jira-ready="Boolean(config.integrations?.jira?.hasToken)"
       v-model:include-hidden="includeHidden"
       @select-filter="handleSelectFilter"
       @open-settings="showSettings = true"
       @open-categories="openCategoryManager"
+      @open-integrations="showIntegrations = true"
     />
 
     <main class="main-area">
@@ -518,6 +543,9 @@ onUnmounted(() => {
         v-if="branchSearchVisible"
         :query="branchSearchQuery"
         :jira-key="branchSearchJiraKey"
+        :jira-issue="jiraIssueDetail"
+        :jira-error="jiraIssueError"
+        :jira-loading="jiraIssueLoading"
         :loading="branchSearchLoading"
         :matches="branchSearchMatches"
         :clients="clients"
@@ -525,8 +553,11 @@ onUnmounted(() => {
         @refresh-after-fetch="handleSearchRefreshAfterFetch"
         @checkout="handleCrossCheckout"
         @open-client="handleOpenClient"
+        @open-url="handleOpenUrl"
         @select-project="selectedKey = $event"
         @create-for-jira="crossBranchModalState = { paths: branchSearchMatches.map((m) => m.project.mainRepo.path), jira: $event }"
+        @open-dingtalk="dingtalkContext = $event"
+        @open-integrations="showIntegrations = true"
       />
 
       <div class="workspace-split">
@@ -558,6 +589,7 @@ onUnmounted(() => {
           @open-branches="branchModal = $event"
           @open-create-branch="crossBranchModalState = { paths: [$event.repoPath], jira: '' }"
           @open-commit="commitRepoPath = $event"
+          @open-dingtalk="dingtalkContext = $event"
           @edit-project="editingProject = $event"
           @quick-hide="handleQuickHide"
           @inspect-legacy="legacyModal = $event"
@@ -644,6 +676,22 @@ onUnmounted(() => {
     :groups="config.groups || []"
     @close="showCategoryManager = false"
     @done="showCategoryManager = false; loadWorkspace()"
+    @toast="showToast"
+  />
+
+  <IntegrationsModal
+    v-if="showIntegrations"
+    :integrations="config.integrations || { jira: {}, dingtalk: { webhooks: [], contacts: [] } }"
+    @close="showIntegrations = false"
+    @done="showIntegrations = false; loadWorkspace()"
+    @toast="showToast"
+  />
+
+  <DingTalkSendModal
+    v-if="dingtalkContext !== null"
+    :dingtalk-config="config.integrations?.dingtalk || { webhooks: [], contacts: [] }"
+    :context="dingtalkContext"
+    @close="dingtalkContext = null"
     @toast="showToast"
   />
 

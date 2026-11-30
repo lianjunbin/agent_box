@@ -6,9 +6,16 @@ defineProps({
   counts: { type: Object, required: true },
   groupTree: { type: Array, required: true },
   includeHidden: { type: Boolean, default: false },
+  jiraReady: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['select-filter', 'update:includeHidden', 'open-settings', 'open-categories']);
+const emit = defineEmits([
+  'select-filter',
+  'update:includeHidden',
+  'open-settings',
+  'open-categories',
+  'open-integrations',
+]);
 
 const collapsedMap = ref({});
 
@@ -118,6 +125,10 @@ function toggleExpand(groupName) {
       <button class="nav-item" @click="emit('open-categories')">
         <span>分类管理（国内/海外）</span>
         <span class="badge badge-group">调整</span>
+      </button>
+      <button class="nav-item" @click="emit('open-integrations')">
+        <span>Jira 与钉钉集成</span>
+        <span class="badge" :class="jiraReady ? 'badge-ok' : ''">{{ jiraReady ? '已配' : '设置' }}</span>
       </button>
     </div>
 

@@ -17,6 +17,7 @@ const emit = defineEmits([
   'open-branches',
   'open-create-branch',
   'open-commit',
+  'open-dingtalk',
   'edit-project',
   'quick-hide',
   'inspect-legacy',
@@ -128,8 +129,19 @@ async function toggleCommitDetail(hash) {
           </div>
         </div>
         <div class="detail-head-actions">
+          <button
+            class="btn btn-xs"
+            @click="emit('open-dingtalk', {
+              projectName: displayName,
+              repoName: project.name,
+              branch: activeStatus?.branch || '',
+              jiraKey: (activeStatus?.branch || '').toUpperCase().match(/\b([A-Z]{2,10}-\d+)\b/)?.[1] || ''
+            })"
+          >
+            钉钉协作
+          </button>
           <button class="btn btn-xs" @click="emit('edit-project', project)">
-            {{ isOtherView ? '移入分组' : '编辑别名/分类' }}
+            {{ isOtherView ? '移入分组' : '编辑' }}
           </button>
           <button
             v-if="isOtherView && !project.hidden"

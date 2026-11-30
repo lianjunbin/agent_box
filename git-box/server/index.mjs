@@ -26,6 +26,8 @@ import {
 import { buildBranchCandidates, extractJiraKey } from './branchNaming.mjs';
 import { detectAvailableClients, openExternalUrl, openInClient } from './clientLauncher.mjs';
 import { DevServerManager, detectPackageScript } from './devServerManager.mjs';
+import { fetchJiraIssue, testJiraConnection } from './jiraService.mjs';
+import { openLocalDingTalk, sendDingTalkWebhook } from './dingtalkService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -59,6 +61,30 @@ async function readJsonBody(req) {
   return JSON.parse(raw);
 }
 
+function sanitizeConfigForClient(cfg) {
+  const jira = cfg.integrations?.jira || {};
+  const dingtalk = cfg.integrations?.dingtalk || {};
+  return {
+    ...cfg,
+    integrations: {
+      jira: {
+        baseUrl: jira.baseUrl || '',
+        email: jira.email || '',
+        hasToken: Boolean(jira.apiToken),
+      },
+      dingtalk: {
+        webhooks: (dingtalk.webhooks || []).map((w) => ({
+          id: w.id,
+          name: w.name,
+          url: w.url,
+          hasSecret: Boolean(w.secret),
+        })),
+        contacts: dingtalk.contacts || [],
+      },
+    },
+  };
+}
+
 export function createAppServer({
   configStore = new ConfigStore(),
   devServerManager = new DevServerManager(),
@@ -83,11 +109,71 @@ export function createAppServer({
         const devServers = devServerManager.getAllStates();
         return sendJson(res, 200, {
           ok: true,
-          config,
+          config: sanitizeConfigForClient(config),
           clients,
           projects,
           devServers,
         });
+      }
+
+      if (pathname === '/api/config/integrations' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        // 保留已有 webhook secret（若前端未重新输入）
+        if (Array.isArray(body.dingtalk?.webhooks)) {
+          const prevCfg = await configStore.load();
+          const prevMap = new Map((prevCfg.integrations?.dingtalk?.webhooks || []).map((w) => [w.id, w]));
+          body.dingtalk.webhooks = body.dingtalk.webhooks.map((w) => ({
+            ...w,
+            secret: w.secret ? w.secret : (prevMap.get(w.id)?.secret || ''),
+          }));
+        }
+        const config = await configStore.updateIntegrations(body);
+        return sendJson(res, 200, { ok: true, config: sanitizeConfigForClient(config) });
+      }
+
+      if (pathname === '/api/jira/test' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const cfg = await configStore.load();
+        const jiraCfg = {
+          baseUrl: body.baseUrl || cfg.integrations?.jira?.baseUrl,
+          email: body.email || cfg.integrations?.jira?.email,
+          apiToken: body.apiToken || cfg.integrations?.jira?.apiToken,
+        };
+        const user = await testJiraConnection(jiraCfg);
+        return sendJson(res, 200, { ok: true, user });
+      }
+
+      if (pathname === '/api/jira/issue' && req.method === 'GET') {
+        const key = urlObj.searchParams.get('key') || '';
+        const cfg = await configStore.load();
+        const issue = await fetchJiraIssue(cfg.integrations?.jira, key);
+        return sendJson(res, 200, { ok: true, issue });
+      }
+
+      if (pathname === '/api/dingtalk/send' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const cfg = await configStore.load();
+        const webhook = (cfg.integrations?.dingtalk?.webhooks || []).find((w) => w.id === body.webhookId);
+        const url = webhook?.url || body.url;
+        const secret = webhook?.secret || body.secret || '';
+        if (!url) {
+          return sendJson(res, 400, { ok: false, error: '请先选择或配置钉钉群 Webhook' });
+        }
+        const result = await sendDingTalkWebhook({
+          url,
+          secret,
+          msgtype: body.msgtype || 'markdown',
+          title: body.title || 'GitBox 协作通知',
+          text: body.text || '',
+          atMobiles: body.atMobiles || [],
+          isAtAll: Boolean(body.isAtAll),
+        });
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+
+      if (pathname === '/api/dingtalk/open-app' && req.method === 'POST') {
+        const result = await openLocalDingTalk();
+        return sendJson(res, 200, { ok: true, ...result });
       }
 
       if (pathname === '/api/config/settings' && req.method === 'POST') {

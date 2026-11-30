@@ -34,6 +34,7 @@ const loading = ref(false);
 const errorMsg = ref('');
 const issue = ref(null);
 const branchMatches = ref([]);
+const previewImage = ref(null); // { url, filename }
 
 // 右侧 @小哥 & 钉钉协作状态
 const mode = ref('analyze'); // analyze | bug | confirm | test
@@ -169,11 +170,11 @@ function getFinalMessage() {
 async function copyAndOpenDingTalk() {
   if (!messageText.value.trim()) return;
   try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(getFinalMessage());
-    }
-    await api('/api/dingtalk/open-app', { method: 'POST' });
-    emit('toast', { msg: '分析指令已复制并唤起本机钉钉，直接粘贴发给 @小哥 即可', type: 'ok' });
+    await api('/api/dingtalk/open-app', {
+      method: 'POST',
+      body: JSON.stringify({ text: getFinalMessage() }),
+    });
+    emit('toast', { msg: '分析指令已写入剪贴板并唤起本机钉钉，直接 Cmd+V 粘贴发给 @小哥 即可', type: 'ok' });
   } catch (err) {
     emit('toast', { msg: err.message, type: 'error' });
   }
@@ -300,11 +301,43 @@ async function sendToDingTalkGroup() {
             </div>
           </div>
 
-          <!-- 2. 需求正文描述 -->
+          <!-- 2. 需求正文描述 + 截图附件 -->
           <div class="detail-section">
             <div class="section-caption">需求正文描述</div>
             <pre v-if="issue.description" class="jira-desc-box">{{ issue.description }}</pre>
             <div v-else class="history-empty">该 Jira 单暂无正文描述（具体细节可能在子任务或评论中）</div>
+
+            <template v-if="issue.attachments?.length">
+              <div class="section-caption" style="margin-top: 6px">
+                截图与附件（{{ issue.attachments.length }} 个，点击图片可放大）
+              </div>
+              <div class="jira-att-grid">
+                <div
+                  v-for="att in issue.attachments"
+                  :key="att.id"
+                  class="jira-att-card"
+                >
+                  <img
+                    v-if="att.isImage"
+                    class="jira-att-img"
+                    :src="`/api/jira/attachment?id=${encodeURIComponent(att.id)}`"
+                    :alt="att.filename"
+                    @click="previewImage = { url: `/api/jira/attachment?id=${encodeURIComponent(att.id)}`, filename: att.filename }"
+                  />
+                  <div v-else class="jira-att-file">
+                    <span>📎 {{ att.filename }}</span>
+                    <button
+                      v-if="issue.url"
+                      class="btn btn-xs"
+                      @click="emit('open-url', issue.url)"
+                    >
+                      去 Jira 查看
+                    </button>
+                  </div>
+                  <div v-if="att.isImage" class="jira-att-caption" :title="att.filename">{{ att.filename }}</div>
+                </div>
+              </div>
+            </template>
           </div>
 
           <!-- 3. 子任务清单 -->
@@ -455,6 +488,19 @@ async function sendToDingTalkGroup() {
           </div>
         </div>
       </aside>
+    </div>
+
+    <!-- 图片大图灯箱 -->
+    <div v-if="previewImage" class="modal-backdrop" @click.self="previewImage = null">
+      <div class="modal modal-wide" style="max-width: 92vw">
+        <div class="modal-header">
+          <h3>{{ previewImage.filename }}</h3>
+          <button class="icon-btn" @click="previewImage = null">✕</button>
+        </div>
+        <div class="modal-body" style="align-items: center; background: #111827">
+          <img :src="previewImage.url" :alt="previewImage.filename" style="max-width: 100%; max-height: 74vh; border-radius: 6px" />
+        </div>
+      </div>
     </div>
   </div>
 </template>

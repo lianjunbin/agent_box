@@ -96,6 +96,17 @@ export function parseJiraIssuePayload(data, baseUrl = '') {
       }))
     : [];
 
+  const attachments = Array.isArray(fields.attachment)
+    ? fields.attachment.map((att) => ({
+        id: String(att.id || ''),
+        filename: att.filename || 'attachment',
+        mimeType: att.mimeType || 'application/octet-stream',
+        size: Number(att.size || 0),
+        isImage: String(att.mimeType || '').startsWith('image/'),
+        contentUrl: att.content || '',
+      }))
+    : [];
+
   return {
     key,
     url: baseUrl ? `${normalizeBaseUrl(baseUrl)}/browse/${key}` : '',
@@ -110,6 +121,36 @@ export function parseJiraIssuePayload(data, baseUrl = '') {
     sprintName,
     sprintDate,
     subtasks,
+    attachments,
+  };
+}
+
+export async function fetchJiraAttachment(jiraCfg, attachmentId) {
+  const baseUrl = normalizeBaseUrl(jiraCfg?.baseUrl);
+  const email = String(jiraCfg?.email || '').trim();
+  const apiToken = String(jiraCfg?.apiToken || '').trim();
+  const cleanId = String(attachmentId || '').trim();
+  if (!baseUrl || !email || !apiToken) {
+    throw new Error('未配置 Jira 认证信息');
+  }
+  if (!/^\d+$/.test(cleanId)) {
+    throw new Error('无效的附件 ID');
+  }
+
+  const res = await fetch(`${baseUrl}/rest/api/3/attachment/content/${cleanId}`, {
+    headers: {
+      Authorization: buildAuthHeader(email, apiToken),
+    },
+    redirect: 'follow',
+  });
+  if (!res.ok) {
+    throw new Error(`拉取附件失败 (${res.status})`);
+  }
+  const contentType = res.headers.get('content-type') || 'application/octet-stream';
+  const arrayBuf = await res.arrayBuffer();
+  return {
+    contentType,
+    buffer: Buffer.from(arrayBuf),
   };
 }
 

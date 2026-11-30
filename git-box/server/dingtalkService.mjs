@@ -1,8 +1,20 @@
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
+
+export function copyToMacClipboard(text) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('pbcopy', [], { stdio: ['pipe', 'ignore', 'ignore'] });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`pbcopy exited with code ${code}`));
+    });
+    child.stdin.end(String(text || ''), 'utf8');
+  });
+}
 
 /**
  * 钉钉自定义机器人 HMAC-SHA256 加签
@@ -88,7 +100,14 @@ export async function sendDingTalkWebhook({
   return { sent: true, errcode: data.errcode ?? 0, errmsg: data.errmsg || 'ok' };
 }
 
-export async function openLocalDingTalk() {
-  await execFileAsync('open', ['-a', 'DingTalk']);
-  return { opened: true };
+export async function openLocalDingTalk(textToCopy = '') {
+  if (textToCopy) {
+    await copyToMacClipboard(textToCopy);
+  }
+  try {
+    await execFileAsync('open', ['-a', '/Applications/DingTalk.app']);
+  } catch {
+    await execFileAsync('open', ['-a', 'DingTalk']);
+  }
+  return { opened: true, copied: Boolean(textToCopy) };
 }

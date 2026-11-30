@@ -26,7 +26,7 @@ import {
 import { buildBranchCandidates, extractJiraKey } from './branchNaming.mjs';
 import { detectAvailableClients, openExternalUrl, openInClient } from './clientLauncher.mjs';
 import { DevServerManager, detectPackageScript } from './devServerManager.mjs';
-import { fetchJiraIssue, testJiraConnection } from './jiraService.mjs';
+import { fetchJiraAttachment, fetchJiraIssue, testJiraConnection } from './jiraService.mjs';
 import { openLocalDingTalk, sendDingTalkWebhook } from './dingtalkService.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -150,6 +150,18 @@ export function createAppServer({
         return sendJson(res, 200, { ok: true, issue });
       }
 
+      if (pathname === '/api/jira/attachment' && req.method === 'GET') {
+        const id = urlObj.searchParams.get('id') || '';
+        const cfg = await configStore.load();
+        const { contentType, buffer } = await fetchJiraAttachment(cfg.integrations?.jira, id);
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Cache-Control': 'private, max-age=300',
+        });
+        res.end(buffer);
+        return;
+      }
+
       if (pathname === '/api/dingtalk/send' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const cfg = await configStore.load();
@@ -172,7 +184,8 @@ export function createAppServer({
       }
 
       if (pathname === '/api/dingtalk/open-app' && req.method === 'POST') {
-        const result = await openLocalDingTalk();
+        const body = await readJsonBody(req).catch(() => ({}));
+        const result = await openLocalDingTalk(body.text || '');
         return sendJson(res, 200, { ok: true, ...result });
       }
 

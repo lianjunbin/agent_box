@@ -124,11 +124,11 @@ async function sendViaWebhook() {
 async function copyAndOpenDingTalk() {
   const text = getPlainMessageWithMentions();
   try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-    }
-    await api('/api/dingtalk/open-app', { method: 'POST' });
-    emit('toast', { msg: '消息已复制并唤起本机钉钉，直接粘贴发送即可', type: 'ok' });
+    await api('/api/dingtalk/open-app', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+    emit('toast', { msg: '消息已写入剪贴板并唤起本机钉钉，直接 Cmd+V 粘贴发送即可', type: 'ok' });
     emit('close');
   } catch (err) {
     emit('toast', { msg: err.message, type: 'error' });
